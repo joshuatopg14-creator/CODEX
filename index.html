@@ -21,7 +21,7 @@
   <div id="panel">
     <h1>CODEX</h1>
     <p>FIRST PLAYTEST · CANOPY TEST AREA</p>
-    <p>Hold grip, plant a hand near the floor, then push your hand away to propel yourself.</p>
+    <p>Hold trigger or grip, then push or pull your hands to move.</p>
     <button id="start">ENTER THE TEST AREA</button>
     <p id="hint">Quest 3: use the browser's Enter VR button when it appears. Desktop: WASD + mouse.</p>
   </div>
@@ -113,62 +113,47 @@
     const marker=new THREE.Mesh(new THREE.TorusGeometry(1.2,.07,8,40),mat(0xd6ed9a));
     marker.rotation.x=Math.PI/2; marker.position.set(0,.04,0); scene.add(marker);
 
-    // Controller grip poses drive a softer, more rounded low-poly hand model.
+    // Chunky, stylised creature hands: three fingers plus one thumb.
     const controllers=[];
-    const skinMat=mat(0xc58f68,.78);
-    const knuckleMat=mat(0xd49c73,.8);
+    const handMat=mat(0x527b48,.72);
+    const handLight=mat(0x78a85f,.72);
     for(let i=0;i<2;i++){
       const controller=renderer.xr.getControllerGrip(i);
       scene.add(controller);
       const hand=new THREE.Group();
 
-      // Rounded palm with a tapered wrist, avoiding the old flat rectangular block.
-      const palm=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),skinMat);
-      palm.scale.set(.082,.052,.112);
-      palm.position.set(0,0,-.125);
+      const palm=new THREE.Mesh(new THREE.SphereGeometry(1,12,9),handMat);
+      palm.scale.set(.095,.055,.115);
+      palm.position.set(0,0,-.115);
       hand.add(palm);
 
-      const wrist=new THREE.Mesh(new THREE.CapsuleGeometry(.043,.14,5,9),skinMat);
+      const wrist=new THREE.Mesh(new THREE.CapsuleGeometry(.047,.12,4,8),handMat);
       wrist.rotation.x=Math.PI/2;
-      wrist.position.set(0,-.004,.005);
+      wrist.position.set(0,-.005,.015);
       hand.add(wrist);
 
-      // Four separated fingers with rounded joints and slightly varied lengths.
-      for(let fingerIndex=0;fingerIndex<4;fingerIndex++){
+      // Exactly three rounded fingers, deliberately short and non-human.
+      const fingerLengths=[.105,.125,.105];
+      for(let fingerIndex=0;fingerIndex<3;fingerIndex++){
         const finger=new THREE.Group();
-        const x=(fingerIndex-1.5)*.041;
-        const lengths=[.085,.105,.101,.087];
-        finger.position.set(x,.002,-.205);
-        const length=lengths[fingerIndex];
-        const base=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.045,4,8),knuckleMat);
-        base.rotation.x=Math.PI/2;
-        base.position.z=-.025;
-        finger.add(base);
-        const middle=new THREE.Mesh(new THREE.CapsuleGeometry(.013,.035,4,8),skinMat);
-        middle.rotation.x=Math.PI/2;
-        middle.position.z=-.067;
-        finger.add(middle);
-        const tip=new THREE.Mesh(new THREE.SphereGeometry(.014,9,7),knuckleMat);
-        tip.position.z=-length;
+        finger.position.set((fingerIndex-1)*.064,.005,-.195);
+        const length=fingerLengths[fingerIndex];
+        const segment=new THREE.Mesh(new THREE.CapsuleGeometry(.024,length*.36,4,7),handLight);
+        segment.rotation.x=Math.PI/2;
+        segment.position.z=-length*.34;
+        finger.add(segment);
+        const tip=new THREE.Mesh(new THREE.SphereGeometry(.024,8,6),handLight);
+        tip.position.z=-length*.72;
         finger.add(tip);
         hand.add(finger);
       }
 
-      // Thumb sits diagonally along the side of the palm.
-      const thumbRoot=new THREE.Group();
-      thumbRoot.position.set(-.073,-.002,-.105);
-      thumbRoot.rotation.y=-.42;
-      thumbRoot.rotation.x=-.18;
-      const thumbBase=new THREE.Mesh(new THREE.CapsuleGeometry(.019,.052,4,8),skinMat);
-      thumbBase.rotation.x=Math.PI/2;
-      thumbBase.position.z=-.025;
-      thumbRoot.add(thumbBase);
-      const thumbTip=new THREE.Mesh(new THREE.SphereGeometry(.019,9,7),knuckleMat);
-      thumbTip.position.z=-.072;
-      thumbRoot.add(thumbTip);
-      hand.add(thumbRoot);
+      // One chunky thumb on the side of the palm.
+      const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.075,4,7),handLight);
+      thumb.rotation.set(Math.PI/2,-.55,-.72);
+      thumb.position.set(-.09,-.002,-.12);
+      hand.add(thumb);
 
-      // A small knuckle arc gives the hand a clearer silhouette in headset view.
       controller.add(hand);
       controllers.push({controller,hand,previous:new THREE.Vector3(),wasGripping:false,inputSource:null});
       controller.addEventListener('connected',e=>{controllers[i].inputSource=e.data;});
@@ -213,18 +198,21 @@
         if(move.lengthSq())cameraRig.position.add(move.normalize().multiplyScalar(4*dt));
       }
       if(started && renderer.xr.isPresenting){
-        // Grip + hand contact: moving a planted hand pushes the player the opposite way.
+        // Simple arm-swing locomotion: squeeze or trigger, then move a hand
+        // away from its planted position to push the player in the opposite direction.
+        // No tiny floor-height gate: that was preventing movement for most controller poses.
         for(const item of controllers){
           const source=item.inputSource;
           if(!source || !source.gamepad)continue;
-          const gripping=!!(source.gamepad.buttons[1] && source.gamepad.buttons[1].pressed);
-          const handPos=item.controller.position.clone(); // local-floor tracking coordinates
-          const touchingGround=handPos.y<.38;
-          if(gripping && item.wasGripping && touchingGround){
+          const buttons=source.gamepad.buttons||[];
+          const gripping=!!((buttons[1]&&buttons[1].pressed)||(buttons[0]&&buttons[0].pressed));
+          const handPos=new THREE.Vector3();
+          item.controller.getWorldPosition(handPos);
+          if(gripping && item.wasGripping){
             const handDelta=handPos.clone().sub(item.previous);
-            playerVelocity.addScaledVector(handDelta,-2.0);
-            // Cap sudden impulses so a tracking hiccup cannot launch the player uncontrollably.
-            if(playerVelocity.length()>7.5)playerVelocity.setLength(7.5);
+            const push=new THREE.Vector3(handDelta.x,handDelta.y,handDelta.z);
+            playerVelocity.addScaledVector(push,-3.2);
+            if(playerVelocity.length()>5.5)playerVelocity.setLength(5.5);
           }
           item.previous.copy(handPos);
           item.wasGripping=gripping;
