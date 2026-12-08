@@ -113,16 +113,17 @@
     const marker=new THREE.Mesh(new THREE.TorusGeometry(1.2,.07,8,40),mat(0xd6ed9a));
     marker.rotation.x=Math.PI/2; marker.position.set(0,.04,0); scene.add(marker);
 
-    // Three-finger creature hands. The left hand is mirrored so its thumb
-    // faces outward rather than making both hands look like right hands.
+    // Three-finger creature hands with reliable left/right WebXR identification.
     const controllers=[];
     const handMat=mat(0x527b48,.72);
     const handLight=mat(0x78a85f,.72);
     for(let i=0;i<2;i++){
-      const controller=renderer.xr.getControllerGrip(i);
-      scene.add(controller);
-      const hand=new THREE.Group();
+      const gripSpace=renderer.xr.getControllerGrip(i);
+      const inputSpace=renderer.xr.getController(i);
+      scene.add(gripSpace);
+      scene.add(inputSpace);
 
+      const hand=new THREE.Group();
       const palm=new THREE.Mesh(new THREE.SphereGeometry(1,12,9),handMat);
       palm.scale.set(.095,.055,.115);
       palm.position.set(0,0,-.115);
@@ -152,9 +153,23 @@
       thumb.rotation.set(Math.PI/2,-.55,-.72);
       thumb.position.set(-.09,-.002,-.12);
       hand.add(thumb);
+      gripSpace.add(hand);
 
-      controller.add(hand);
-      controllers.push({controller,hand,previous:new THREE.Vector3(),wasGripping:false});
+      const item={gripSpace,inputSpace,hand,inputSource:null,previous:new THREE.Vector3(),wasGripping:false,eventGripping:false};
+      inputSpace.addEventListener('connected',e=>{
+        item.inputSource=e.data;
+        item.eventGripping=false;
+      });
+      inputSpace.addEventListener('disconnected',()=>{
+        item.inputSource=null;
+        item.wasGripping=false;
+        item.eventGripping=false;
+      });
+      inputSpace.addEventListener('selectstart',()=>{item.eventGripping=true;});
+      inputSpace.addEventListener('selectend',()=>{item.eventGripping=false;});
+      inputSpace.addEventListener('squeezestart',()=>{item.eventGripping=true;});
+      inputSpace.addEventListener('squeezeend',()=>{item.eventGripping=false;});
+      controllers.push(item);
     }
 
     const vrButton=VRButton.createButton(renderer);
@@ -195,28 +210,27 @@
         if(move.lengthSq())cameraRig.position.add(move.normalize().multiplyScalar(4*dt));
       }
       if(started && renderer.xr.isPresenting){
-        // Read the live WebXR input sources each frame. Grip-space LOCAL
-        // positions are used so moving the player cannot cancel hand movement.
-        const sources=renderer.xr.getSession()?.inputSources || [];
-        for(let i=0;i<controllers.length;i++){
-          const item=controllers[i];
-          const source=sources[i];
-          if(!source || !source.gamepad){
-            item.wasGripping=false;
-            continue;
-          }
-          item.hand.scale.x=source.handedness==='left'?-1:1;
-          const buttons=source.gamepad.buttons||[];
-          const gripping=!!((buttons[1]&&buttons[1].pressed)||(buttons[0]&&buttons[0].pressed));
-          const handPos=item.controller.position.clone();
+        // Use the input source delivered by each controller's own WebXR
+        // connected event; inputSources array order is not a safe left/right map.
+        for(const item of controllers){
+          const source=item.inputSource;
+          const handedness=source?.handedness;
+          item.hand.scale.x=handedness==='left'?-1:1;
+
+          const buttons=source?.gamepad?.buttons||[];
+          const buttonGrip=!!((buttons[1]&&buttons[1].pressed)||(buttons[0]&&buttons[0].pressed));
+          const gripping=item.eventGripping||buttonGrip;
+
+          const handPos=new THREE.Vector3();
+          item.gripSpace.getWorldPosition(handPos);
           if(gripping && item.wasGripping){
             const delta=handPos.clone().sub(item.previous);
-            // Direct hand-push locomotion: pull hands toward your body to
-            // move forward; push them away to move backward. Vertical hand
-            // movement contributes too, allowing a push off the floor.
-            const push=new THREE.Vector3(delta.x,delta.y,delta.z);
-            cameraRig.position.addScaledVector(push,-1.8);
-            cameraRig.position.y=Math.max(0,cameraRig.position.y);
+            if(delta.lengthSq()>.000002){
+              // Translate the player opposite the controller's movement,
+              // like a simple arm-pull locomotion system.
+              cameraRig.position.addScaledVector(delta,-4.0);
+              cameraRig.position.y=Math.max(0,cameraRig.position.y);
+            }
           }
           item.previous.copy(handPos);
           item.wasGripping=gripping;
