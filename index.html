@@ -113,7 +113,8 @@
     const marker=new THREE.Mesh(new THREE.TorusGeometry(1.2,.07,8,40),mat(0xd6ed9a));
     marker.rotation.x=Math.PI/2; marker.position.set(0,.04,0); scene.add(marker);
 
-    // Chunky, stylised creature hands: three fingers plus one thumb.
+    // Three-finger creature hands. The left hand is mirrored so its thumb
+    // faces outward rather than making both hands look like right hands.
     const controllers=[];
     const handMat=mat(0x527b48,.72);
     const handLight=mat(0x78a85f,.72);
@@ -132,7 +133,6 @@
       wrist.position.set(0,-.005,.015);
       hand.add(wrist);
 
-      // Exactly three rounded fingers, deliberately short and non-human.
       const fingerLengths=[.105,.125,.105];
       for(let fingerIndex=0;fingerIndex<3;fingerIndex++){
         const finger=new THREE.Group();
@@ -148,16 +148,13 @@
         hand.add(finger);
       }
 
-      // One chunky thumb on the side of the palm.
       const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.075,4,7),handLight);
       thumb.rotation.set(Math.PI/2,-.55,-.72);
       thumb.position.set(-.09,-.002,-.12);
       hand.add(thumb);
 
       controller.add(hand);
-      controllers.push({controller,hand,previous:new THREE.Vector3(),wasGripping:false,inputSource:null});
-      controller.addEventListener('connected',e=>{controllers[i].inputSource=e.data;});
-      controller.addEventListener('disconnected',()=>{controllers[i].inputSource=null;controllers[i].wasGripping=false;});
+      controllers.push({controller,hand,previous:new THREE.Vector3(),wasGripping:false});
     }
 
     const vrButton=VRButton.createButton(renderer);
@@ -198,33 +195,32 @@
         if(move.lengthSq())cameraRig.position.add(move.normalize().multiplyScalar(4*dt));
       }
       if(started && renderer.xr.isPresenting){
-        // Simple arm-swing locomotion: squeeze or trigger, then move a hand
-        // away from its planted position to push the player in the opposite direction.
-        // No tiny floor-height gate: that was preventing movement for most controller poses.
-        for(const item of controllers){
-          const source=item.inputSource;
-          if(!source || !source.gamepad)continue;
+        // Read the live WebXR input sources each frame. Grip-space LOCAL
+        // positions are used so moving the player cannot cancel hand movement.
+        const sources=renderer.xr.getSession()?.inputSources || [];
+        for(let i=0;i<controllers.length;i++){
+          const item=controllers[i];
+          const source=sources[i];
+          if(!source || !source.gamepad){
+            item.wasGripping=false;
+            continue;
+          }
+          item.hand.scale.x=source.handedness==='left'?-1:1;
           const buttons=source.gamepad.buttons||[];
           const gripping=!!((buttons[1]&&buttons[1].pressed)||(buttons[0]&&buttons[0].pressed));
-          const handPos=new THREE.Vector3();
-          item.controller.getWorldPosition(handPos);
+          const handPos=item.controller.position.clone();
           if(gripping && item.wasGripping){
-            const handDelta=handPos.clone().sub(item.previous);
-            const push=new THREE.Vector3(handDelta.x,handDelta.y,handDelta.z);
-            playerVelocity.addScaledVector(push,-3.2);
-            if(playerVelocity.length()>5.5)playerVelocity.setLength(5.5);
+            const delta=handPos.clone().sub(item.previous);
+            // Direct hand-push locomotion: pull hands toward your body to
+            // move forward; push them away to move backward. Vertical hand
+            // movement contributes too, allowing a push off the floor.
+            const push=new THREE.Vector3(delta.x,delta.y,delta.z);
+            cameraRig.position.addScaledVector(push,-1.8);
+            cameraRig.position.y=Math.max(0,cameraRig.position.y);
           }
           item.previous.copy(handPos);
           item.wasGripping=gripping;
         }
-        playerVelocity.y-=9.8*dt;
-        cameraRig.position.addScaledVector(playerVelocity,dt);
-        if(cameraRig.position.y<0){
-          cameraRig.position.y=0;
-          if(playerVelocity.y<0)playerVelocity.y=0;
-          playerVelocity.x*=.84;playerVelocity.z*=.84;
-        }
-        playerVelocity.multiplyScalar(Math.pow(.988,dt*60));
       }
       renderer.render(scene,camera);
     });
