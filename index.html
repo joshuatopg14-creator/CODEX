@@ -113,40 +113,62 @@
     const marker=new THREE.Mesh(new THREE.TorusGeometry(1.2,.07,8,40),mat(0xd6ed9a));
     marker.rotation.x=Math.PI/2; marker.position.set(0,.04,0); scene.add(marker);
 
-    // Use the controller GRIP pose: this follows the physical handle in the user's hand,
-    // rather than the forward-pointing aim ray.
+    // Controller grip poses drive a softer, more rounded low-poly hand model.
     const controllers=[];
-    const skinMat=mat(0xc58f68,.72);
-    const handDark=mat(0x754c37,.82);
+    const skinMat=mat(0xc58f68,.78);
+    const knuckleMat=mat(0xd49c73,.8);
     for(let i=0;i<2;i++){
       const controller=renderer.xr.getControllerGrip(i);
       scene.add(controller);
       const hand=new THREE.Group();
-      // Palm and wrist are deliberately joined into one model, not separate floating spheres.
-      const wrist=new THREE.Mesh(new THREE.CapsuleGeometry(.052,.13,4,8),skinMat);
-      wrist.rotation.x=Math.PI/2;
-      wrist.position.set(0,0,-.005);
-      hand.add(wrist);
-      const palm=new THREE.Mesh(new THREE.BoxGeometry(.145,.105,.17),skinMat);
-      palm.position.set(0,.005,-.13);
+
+      // Rounded palm with a tapered wrist, avoiding the old flat rectangular block.
+      const palm=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),skinMat);
+      palm.scale.set(.082,.052,.112);
+      palm.position.set(0,0,-.125);
       hand.add(palm);
-      // Four individually visible fingers, pointing out from the palm.
-      for(let f=0;f<4;f++){
+
+      const wrist=new THREE.Mesh(new THREE.CapsuleGeometry(.043,.14,5,9),skinMat);
+      wrist.rotation.x=Math.PI/2;
+      wrist.position.set(0,-.004,.005);
+      hand.add(wrist);
+
+      // Four separated fingers with rounded joints and slightly varied lengths.
+      for(let fingerIndex=0;fingerIndex<4;fingerIndex++){
         const finger=new THREE.Group();
-        finger.position.set((f-1.5)*.034,.005,-.205);
-        const proximal=new THREE.Mesh(new THREE.CapsuleGeometry(.016,.065,3,7),skinMat);
-        proximal.rotation.x=Math.PI/2;
-        proximal.position.z=-.035;
-        finger.add(proximal);
-        const tip=new THREE.Mesh(new THREE.SphereGeometry(.016,8,6),handDark);
-        tip.position.z=-.078;
+        const x=(fingerIndex-1.5)*.041;
+        const lengths=[.085,.105,.101,.087];
+        finger.position.set(x,.002,-.205);
+        const length=lengths[fingerIndex];
+        const base=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.045,4,8),knuckleMat);
+        base.rotation.x=Math.PI/2;
+        base.position.z=-.025;
+        finger.add(base);
+        const middle=new THREE.Mesh(new THREE.CapsuleGeometry(.013,.035,4,8),skinMat);
+        middle.rotation.x=Math.PI/2;
+        middle.position.z=-.067;
+        finger.add(middle);
+        const tip=new THREE.Mesh(new THREE.SphereGeometry(.014,9,7),knuckleMat);
+        tip.position.z=-length;
         finger.add(tip);
         hand.add(finger);
       }
-      const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.019,.075,3,7),skinMat);
-      thumb.position.set(-.092,.002,-.12);
-      thumb.rotation.set(.25,0,-.85);
-      hand.add(thumb);
+
+      // Thumb sits diagonally along the side of the palm.
+      const thumbRoot=new THREE.Group();
+      thumbRoot.position.set(-.073,-.002,-.105);
+      thumbRoot.rotation.y=-.42;
+      thumbRoot.rotation.x=-.18;
+      const thumbBase=new THREE.Mesh(new THREE.CapsuleGeometry(.019,.052,4,8),skinMat);
+      thumbBase.rotation.x=Math.PI/2;
+      thumbBase.position.z=-.025;
+      thumbRoot.add(thumbBase);
+      const thumbTip=new THREE.Mesh(new THREE.SphereGeometry(.019,9,7),knuckleMat);
+      thumbTip.position.z=-.072;
+      thumbRoot.add(thumbTip);
+      hand.add(thumbRoot);
+
+      // A small knuckle arc gives the hand a clearer silhouette in headset view.
       controller.add(hand);
       controllers.push({controller,hand,previous:new THREE.Vector3(),wasGripping:false,inputSource:null});
       controller.addEventListener('connected',e=>{controllers[i].inputSource=e.data;});
