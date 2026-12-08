@@ -23,3 +23,5 @@ On Quest, tap **ENTER THE TEST AREA**, then use the browser's **Enter VR** butto
 The prototype uses Three.js from a CDN and the WebXR API. It requires an internet connection. Quest Browser/WebXR support and controller behaviour should be tested on the headset; desktop preview is only a fallback.
 
 GitHub Pages deployment runs automatically when changes are pushed to the main branch.
+
+Deployment note: the publishing workflow is being refreshed for a clean run.
