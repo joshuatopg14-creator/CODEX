@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>CODEX — VR Prototype</title>
+  <style>
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130f;font-family:system-ui,sans-serif}
+    canvas{display:block}
+    #panel{position:fixed;z-index:5;top:16px;left:50%;transform:translateX(-50%);width:min(88vw,460px);padding:14px 16px;border:1px solid #8bb99b66;border-radius:16px;background:#07130fe8;color:#effff2;text-align:center;box-sizing:border-box}
+    #panel h1{margin:0 0 4px;font-size:25px;letter-spacing:5px}
+    #panel p{margin:4px 0 10px;font-size:13px;line-height:1.4;color:#c8dfce}
+    #start{border:0;border-radius:10px;padding:11px 22px;background:#b5e6a7;color:#102014;font-weight:800;font-size:15px}
+    #hint{font-size:11px!important;opacity:.8}
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <div id="panel">
+    <h1>CODEX</h1>
+    <p>FIRST PLAYTEST · CANOPY TEST AREA</p>
+    <p>Explore the clearing. In VR, hold a controller's grip button and pull your hand back to move.</p>
+    <button id="start">ENTER THE TEST AREA</button>
+    <p id="hint">Quest 3: use the browser's Enter VR button when it appears. Desktop: WASD + mouse.</p>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9bc8c1);
+    scene.fog = new THREE.Fog(0x9bc8c1, 24, 85);
+
+    const cameraRig = new THREE.Group();
+    scene.add(cameraRig);
+    const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.05, 150);
+    camera.position.set(0,1.65,5);
+    cameraRig.add(camera);
+
+    const renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local-floor');
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xd9f4ff,0x35513b,2.0));
+    const sun = new THREE.DirectionalLight(0xffedc5,2.1);
+    sun.position.set(-8,15,7); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
+    scene.add(sun);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:0x426b43,roughness:1}));
+    ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+
+    const mat = (color,roughness=0.9)=>new THREE.MeshStandardMaterial({color,roughness});
+    const trunkMat=mat(0x65452d), leafMats=[mat(0x24583b),mat(0x32734a),mat(0x477f4e)];
+    function tree(x,z,s=1){
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.5*s,7),trunkMat);
+      trunk.position.set(x,1.25*s,z); trunk.castShadow=true; scene.add(trunk);
+      for(let i=0;i<3;i++){
+        const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((1.05-i*.12)*s,1),leafMats[(i+Math.floor(x+z+10))%3]);
+        crown.position.set(x+(i-1)*.12*s,2.6*s+i*.48*s,z); crown.castShadow=true; scene.add(crown);
+      }
+    }
+    for(let i=0;i<34;i++){
+      const a=i/34*Math.PI*2, r=12+(i%4)*2.4;
+      tree(Math.cos(a)*r,Math.sin(a)*r,.8+(i%5)*.12);
+    }
+    for(let i=0;i<10;i++) tree((i-5)*2.5,-15-(i%3)*2,.85+(i%4)*.1);
+
+    const rockMat=mat(0x68766b);
+    for(let i=0;i<12;i++){
+      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.45+(i%3)*.2,0),rockMat);
+      rock.position.set(Math.sin(i*2.4)*7,.25,Math.cos(i*2.4)*7);
+      rock.rotation.set(i*.3,i*.7,0); rock.castShadow=true; scene.add(rock);
+    }
+    const platformMat=mat(0x8b6845);
+    for(let i=0;i<4;i++){
+      const p=new THREE.Mesh(new THREE.BoxGeometry(2.4,.25,2.4),platformMat);
+      p.position.set(-5+i*3.3,1.2,-7-(i%2)*1.5); p.castShadow=true; p.receiveShadow=true; scene.add(p);
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.2,6),trunkMat);
+      post.position.set(p.position.x,.55,p.position.z); scene.add(post);
+    }
+
+    // A small clearing marker gives the playtest a clear starting point.
+    const marker=new THREE.Mesh(new THREE.TorusGeometry(1.2,.07,8,40),mat(0xd6ed9a));
+    marker.rotation.x=Math.PI/2; marker.position.set(0,.04,0); scene.add(marker);
+
+    const controllers=[];
+    const handGeo=new THREE.SphereGeometry(.105,12,10);
+    const handMat=mat(0xe4b88e,.55);
+    for(let i=0;i<2;i++){
+      const controller=renderer.xr.getController(i);
+      scene.add(controller);
+      const hand=new THREE.Mesh(handGeo,handMat);
+      hand.castShadow=true; controller.add(hand);
+      controllers.push({controller,hand,last:new THREE.Vector3(),wasGripping:false});
+      controller.addEventListener('connected',e=>{controllers[i].inputSource=e.data;});
+      controller.addEventListener('disconnected',()=>{controllers[i].inputSource=null;controllers[i].wasGripping=false;});
+    }
+
+    const vrButton=VRButton.createButton(renderer);
+    vrButton.style.position='fixed'; vrButton.style.bottom='18px';
+    document.body.appendChild(vrButton);
+
+    let started=false;
+    document.getElementById('start').addEventListener('click',()=>{
+      started=true; document.getElementById('panel').style.display='none';
+    });
+
+    // Desktop fallback for quick testing outside VR.
+    const keys={};
+    addEventListener('keydown',e=>keys[e.code]=true);
+    addEventListener('keyup',e=>keys[e.code]=false);
+    let yaw=0,pitch=0,drag=false,lastX=0,lastY=0;
+    renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;});
+    addEventListener('pointerup',()=>drag=false);
+    addEventListener('pointermove',e=>{
+      if(!drag || renderer.xr.isPresenting)return;
+      yaw-=(e.clientX-lastX)*.004; pitch-=(e.clientY-lastY)*.004;
+      pitch=Math.max(-1.1,Math.min(1.1,pitch)); lastX=e.clientX;lastY=e.clientY;
+      camera.rotation.set(pitch,yaw,0);
+    });
+
+    const clock=new THREE.Clock();
+    renderer.setAnimationLoop(()=>{
+      const dt=Math.min(clock.getDelta(),.04);
+      if(started && !renderer.xr.isPresenting){
+        const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+        const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+        const move=new THREE.Vector3();
+        if(keys.KeyW||keys.ArrowUp)move.add(forward);
+        if(keys.KeyS||keys.ArrowDown)move.sub(forward);
+        if(keys.KeyD||keys.ArrowRight)move.add(right);
+        if(keys.KeyA||keys.ArrowLeft)move.sub(right);
+        if(move.lengthSq())cameraRig.position.add(move.normalize().multiplyScalar(4*dt));
+      }
+      if(started && renderer.xr.isPresenting){
+        for(const item of controllers){
+          const source=item.inputSource;
+          if(!source || !source.gamepad)continue;
+          const gripping=!!(source.gamepad.buttons[1] && source.gamepad.buttons[1].pressed);
+          item.controller.getWorldPosition(item.last);
+          if(gripping && item.wasGripping){
+            const current=item.last.clone();
+            cameraRig.position.add(item.previous.clone().sub(current));
+          }
+          item.previous=item.last.clone();
+          item.wasGripping=gripping;
+        }
+      }
+      renderer.render(scene,camera);
+    });
+
+    addEventListener('resize',()=>{
+      camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth,innerHeight);
+    });
+  </script>
+</body>
+</html>
