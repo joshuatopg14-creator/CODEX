@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <title>CODEX — VR Prototype</title>
+  <title>CODEX — VR Playtest</title>
   <style>
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130f;font-family:system-ui,sans-serif}
     canvas{display:block}
@@ -21,7 +21,7 @@
   <div id="panel">
     <h1>CODEX</h1>
     <p>FIRST PLAYTEST · CANOPY TEST AREA</p>
-    <p>Push against the ground with your hands while holding grip to move, Gorilla Tag-style.</p>
+    <p>Hold grip, plant a hand near the floor, then push your hand away to propel yourself.</p>
     <button id="start">ENTER THE TEST AREA</button>
     <p id="hint">Quest 3: use the browser's Enter VR button when it appears. Desktop: WASD + mouse.</p>
   </div>
@@ -113,23 +113,42 @@
     const marker=new THREE.Mesh(new THREE.TorusGeometry(1.2,.07,8,40),mat(0xd6ed9a));
     marker.rotation.x=Math.PI/2; marker.position.set(0,.04,0); scene.add(marker);
 
+    // Use the controller GRIP pose: this follows the physical handle in the user's hand,
+    // rather than the forward-pointing aim ray.
     const controllers=[];
-    const handMat=mat(0xe4b88e,.55);
+    const skinMat=mat(0xc58f68,.72);
+    const handDark=mat(0x754c37,.82);
     for(let i=0;i<2;i++){
-      const controller=renderer.xr.getController(i);
-      cameraRig.add(controller);
+      const controller=renderer.xr.getControllerGrip(i);
+      scene.add(controller);
       const hand=new THREE.Group();
-      const palm=new THREE.Mesh(new THREE.BoxGeometry(.15,.11,.045),handMat);
-      palm.position.set(0,0,-.055); palm.castShadow=true; hand.add(palm);
+      // Palm and wrist are deliberately joined into one model, not separate floating spheres.
+      const wrist=new THREE.Mesh(new THREE.CapsuleGeometry(.052,.13,4,8),skinMat);
+      wrist.rotation.x=Math.PI/2;
+      wrist.position.set(0,0,-.005);
+      hand.add(wrist);
+      const palm=new THREE.Mesh(new THREE.BoxGeometry(.145,.105,.17),skinMat);
+      palm.position.set(0,.005,-.13);
+      hand.add(palm);
+      // Four individually visible fingers, pointing out from the palm.
       for(let f=0;f<4;f++){
-        const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.075,3,6),handMat);
-        finger.position.set((f-1.5)*.036,.005,-.12);
-        finger.rotation.x=-.12; finger.castShadow=true; hand.add(finger);
+        const finger=new THREE.Group();
+        finger.position.set((f-1.5)*.034,.005,-.205);
+        const proximal=new THREE.Mesh(new THREE.CapsuleGeometry(.016,.065,3,7),skinMat);
+        proximal.rotation.x=Math.PI/2;
+        proximal.position.z=-.035;
+        finger.add(proximal);
+        const tip=new THREE.Mesh(new THREE.SphereGeometry(.016,8,6),handDark);
+        tip.position.z=-.078;
+        finger.add(tip);
+        hand.add(finger);
       }
-      const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.02,.065,3,6),handMat);
-      thumb.position.set(-.095,-.005,-.055);thumb.rotation.z=-.8;hand.add(thumb);
+      const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.019,.075,3,7),skinMat);
+      thumb.position.set(-.092,.002,-.12);
+      thumb.rotation.set(.25,0,-.85);
+      hand.add(thumb);
       controller.add(hand);
-      controllers.push({controller,hand,previous:new THREE.Vector3(),wasGripping:false});
+      controllers.push({controller,hand,previous:new THREE.Vector3(),wasGripping:false,inputSource:null});
       controller.addEventListener('connected',e=>{controllers[i].inputSource=e.data;});
       controller.addEventListener('disconnected',()=>{controllers[i].inputSource=null;controllers[i].wasGripping=false;});
     }
@@ -172,18 +191,20 @@
         if(move.lengthSq())cameraRig.position.add(move.normalize().multiplyScalar(4*dt));
       }
       if(started && renderer.xr.isPresenting){
+        // Grip + hand contact: moving a planted hand pushes the player the opposite way.
         for(const item of controllers){
           const source=item.inputSource;
           if(!source || !source.gamepad)continue;
           const gripping=!!(source.gamepad.buttons[1] && source.gamepad.buttons[1].pressed);
-          const localHand=item.controller.position.clone();
-          const worldHand=new THREE.Vector3();
-          item.controller.getWorldPosition(worldHand);
-          if(gripping && item.wasGripping && worldHand.y<.32){
-            const handDelta=localHand.clone().sub(item.previous);
-            playerVelocity.addScaledVector(handDelta,-1.65);
+          const handPos=item.controller.position.clone(); // local-floor tracking coordinates
+          const touchingGround=handPos.y<.38;
+          if(gripping && item.wasGripping && touchingGround){
+            const handDelta=handPos.clone().sub(item.previous);
+            playerVelocity.addScaledVector(handDelta,-2.0);
+            // Cap sudden impulses so a tracking hiccup cannot launch the player uncontrollably.
+            if(playerVelocity.length()>7.5)playerVelocity.setLength(7.5);
           }
-          item.previous.copy(localHand);
+          item.previous.copy(handPos);
           item.wasGripping=gripping;
         }
         playerVelocity.y-=9.8*dt;
@@ -191,9 +212,9 @@
         if(cameraRig.position.y<0){
           cameraRig.position.y=0;
           if(playerVelocity.y<0)playerVelocity.y=0;
-          playerVelocity.x*=.82;playerVelocity.z*=.82;
+          playerVelocity.x*=.84;playerVelocity.z*=.84;
         }
-        playerVelocity.multiplyScalar(Math.pow(.985,dt*60));
+        playerVelocity.multiplyScalar(Math.pow(.988,dt*60));
       }
       renderer.render(scene,camera);
     });
