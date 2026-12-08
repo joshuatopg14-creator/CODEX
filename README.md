@@ -25,3 +25,6 @@ The prototype uses Three.js from a CDN and the WebXR API. It requires an interne
 GitHub Pages deployment runs automatically when changes are pushed to the main branch.
 
 Deployment note: the publishing workflow is being refreshed for a clean run.
+
+
+Latest playtest update: rounded controller-tracked hand models and revised push locomotion are being tested.
