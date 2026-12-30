@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101817">
+<title>CODA VR — Open City</title>
+<style>
+:root{--ink:#f1f3ee;--muted:#abb8b0;--panel:#101a19ed;--line:#ffffff24;--lime:#c5d7a1;--orange:#e0a16f}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111a19;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}canvas{display:block}button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+#landing{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 72% 22%,#52645b 0,#293b37 28%,transparent 58%),linear-gradient(125deg,#111a19 0%,#25322d 52%,#151d1c 100%);overflow:auto}
+#landing:before{content:"";position:absolute;inset:0;opacity:.16;background:repeating-linear-gradient(0deg,transparent 0 58px,#d4decb 59px 60px),repeating-linear-gradient(90deg,transparent 0 58px,#d4decb 59px 60px);mask-image:linear-gradient(90deg,transparent,#000 35%,#000)}
+#landing:after{content:"";position:absolute;right:-9vw;bottom:-22vw;width:58vw;height:58vw;border:1px solid #e0e8d02b;border-radius:50%;box-shadow:0 0 0 50px #e0e8d00b,0 0 0 100px #e0e8d008;pointer-events:none}
+.menu-wrap{position:relative;z-index:1;width:min(100%,980px);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.85fr);gap:clamp(24px,5vw,74px);align-items:center}
+.brand-kicker{color:var(--lime);font-size:11px;font-weight:800;letter-spacing:.24em;text-transform:uppercase;margin-bottom:14px}.brand{font-size:clamp(68px,13vw,138px);line-height:.82;letter-spacing:-.095em;font-weight:950;margin:0}.brand span{color:var(--lime)}.tagline{font-size:clamp(16px,2vw,21px);color:#d5ded5;margin:22px 0 14px;letter-spacing:.025em}.menu-note{font-size:13px;color:#aebcb2;line-height:1.6;max-width:390px}.build-stamp{display:inline-flex;gap:9px;align-items:center;margin-top:30px;font-size:10px;letter-spacing:.16em;color:#b6c2b9;text-transform:uppercase}.build-stamp:before{content:"";width:7px;height:7px;background:var(--lime);border-radius:50%;box-shadow:0 0 0 4px #c5d7a11c}
+.menu-card{padding:clamp(22px,3vw,34px);border:1px solid var(--line);background:linear-gradient(145deg,#172321f2,#101817f2);box-shadow:0 28px 80px #0005;border-radius:4px;backdrop-filter:blur(18px)}.screen-title{font-size:11px;color:var(--lime);letter-spacing:.2em;text-transform:uppercase;font-weight:800;margin:0 0 21px}.menu-btn{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;padding:17px 16px;margin:9px 0;border:1px solid #ffffff22;background:#ffffff08;color:var(--ink);transition:.18s ease;border-radius:3px}.menu-btn:hover{background:#c5d7a11c;border-color:#c5d7a17a;transform:translateX(3px)}.menu-btn strong{display:block;font-size:16px;letter-spacing:.035em}.menu-btn small{display:block;margin-top:4px;color:#aab7ae;font-size:11px}.menu-btn .arrow{font-size:19px;color:var(--lime)}.menu-btn.primary{background:var(--lime);color:#152019;border-color:var(--lime)}.menu-btn.primary small,.menu-btn.primary .arrow{color:#445340}.menu-btn.primary:hover{background:#d6e5b8}.sub-btn{background:transparent;border:0;color:#c8d3ca;padding:10px 0;margin-top:8px;font-size:12px;text-align:left;text-decoration:underline;text-underline-offset:4px}.screen-copy{font-size:13px;line-height:1.65;color:#bdc8c0;margin:-5px 0 18px}.screen-back{color:#bdc8c0;background:transparent;border:0;padding:8px 0;margin-top:10px;font-size:12px}
+.character-list{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:18px 0}.character-card{background:#ffffff08;border:1px solid #ffffff25;border-radius:3px;padding:13px 8px 12px;text-align:center;color:var(--ink);min-width:0}.character-card.selected{border-color:var(--lime);background:#c5d7a11b;box-shadow:inset 0 0 0 1px #c5d7a14c}.portrait{height:86px;position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:8px}.portrait .head{width:30px;height:33px;border-radius:48% 48% 42% 42%;background:#c1a58a;position:absolute;top:8px;z-index:2}.portrait .body{position:absolute;top:39px;width:58px;height:47px;border-radius:17px 17px 4px 4px;background:var(--shirt);clip-path:polygon(20% 0,80% 0,100% 100%,0 100%)}.portrait .hair{position:absolute;z-index:3;top:5px;width:32px;height:13px;border-radius:50% 50% 15% 15%;background:#252522}.character-card strong{display:block;font-size:12px;letter-spacing:.08em}.character-card small{font-size:9px;color:#aeb9b0;display:block;margin-top:4px;line-height:1.3}.selected-tag{font-size:10px;color:var(--lime);letter-spacing:.12em;text-transform:uppercase;margin-top:12px}
+#gameHud{position:fixed;z-index:6;inset:0;pointer-events:none;display:none}.hud-top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.hud-chip{background:#101a19d9;border:1px solid #ffffff2a;padding:10px 13px;min-width:120px;backdrop-filter:blur(10px);box-shadow:0 4px 20px #0002}.hud-label{font-size:9px;color:#aab8ad;letter-spacing:.16em;text-transform:uppercase}.hud-value{font-size:13px;font-weight:800;margin-top:3px;letter-spacing:.04em}.hud-right{display:flex;gap:8px}.hud-actions{position:absolute;right:16px;top:88px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}.hud-action{border:1px solid #ffffff38;background:#111c1ae8;color:#eff4ed;padding:11px 14px;min-width:144px;text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.hud-action span{float:right;color:var(--lime);margin-left:12px}.hud-action:hover{background:#2c4038}.hud-bottom{position:absolute;bottom:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:end;gap:12px}.hint-box{background:#101a19c9;border:1px solid #ffffff20;padding:10px 12px;color:#d8e0d9;font-size:11px;line-height:1.55;max-width:min(410px,68vw)}.speed-box{text-align:right;background:#101a19d9;border:1px solid #ffffff2a;padding:10px 14px;min-width:105px}.speed-number{font-size:25px;font-weight:900;letter-spacing:-.04em}.speed-unit{font-size:9px;color:#abb8b0;letter-spacing:.15em}
+#cheatModal{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;padding:20px;background:#0509089c;backdrop-filter:blur(5px)}.modal-card{width:min(100%,620px);background:#111c1af5;border:1px solid #d8e2d02d;padding:22px;box-shadow:0 25px 90px #0008}.modal-head{display:flex;justify-content:space-between;align-items:start;gap:18px;margin-bottom:16px}.modal-head h2{font-size:18px;letter-spacing:.08em;margin:0}.modal-head p{font-size:11px;color:#9caaa0;margin:6px 0 0}.close-btn{border:1px solid #ffffff30;background:transparent;color:#eaf0e9;padding:7px 11px}.cheat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cheat-btn{border:1px solid #ffffff24;background:#ffffff09;color:#edf2ec;padding:14px 13px;text-align:left;min-height:68px}.cheat-btn:hover{border-color:#c5d7a1a0;background:#c5d7a115}.cheat-btn strong{display:block;font-size:12px}.cheat-btn small{display:block;color:#9caaa0;font-size:10px;margin-top:5px;line-height:1.35}.modal-foot{font-size:10px;color:#98a69d;line-height:1.5;margin:14px 0 0}
+#toast{position:fixed;z-index:30;left:50%;bottom:25px;transform:translate(-50%,20px);opacity:0;background:#101a19ed;color:#eef3ec;border:1px solid #c5d7a166;padding:11px 16px;font-size:12px;letter-spacing:.03em;transition:.2s;pointer-events:none;max-width:90vw;text-align:center}#toast.show{opacity:1;transform:translate(-50%,0)}
+#vrButton{position:fixed!important;z-index:25!important;bottom:16px!important;left:50%!important;right:auto!important;top:auto!important;transform:translateX(-50%)!important;border:1px solid #ffffff66!important;border-radius:2px!important;background:#101a19e8!important;color:#f0f4ef!important;padding:10px 16px!important;font-size:11px!important;font-weight:800!important;letter-spacing:.12em!important;text-transform:uppercase!important;display:block!important}
+#landing .tiny-footer{font-size:9px;color:#829188;letter-spacing:.12em;text-transform:uppercase;margin-top:20px}
+@media(max-width:720px){.menu-wrap{grid-template-columns:1fr;gap:22px;max-width:500px}.menu-brand{padding:8px 4px 0}.brand{font-size:clamp(70px,18vw,112px)}.tagline{margin:14px 0 8px}.build-stamp{margin-top:16px}.menu-card{padding:21px}.menu-note{max-width:500px}.character-list{gap:6px}.character-card{padding:10px 5px}.portrait{height:74px}.portrait .body{top:34px;height:40px}.portrait .head{top:5px}.hud-chip{padding:8px 10px;min-width:0}.hud-right{gap:5px}.hud-action{min-width:125px;padding:10px;font-size:10px}.hud-actions{top:78px;right:10px}.hud-top{top:10px;left:10px;right:10px}.hud-bottom{bottom:10px;left:10px;right:10px}.hint-box{font-size:10px}.speed-box{min-width:82px;padding:8px 10px}.speed-number{font-size:21px}}
+@media(max-width:420px){.cheat-grid{grid-template-columns:1fr}.hud-action{min-width:115px}.hud-label{font-size:8px}.hud-value{font-size:11px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="landing">
+  <div class="menu-wrap">
+    <section class="menu-brand">
+      <div class="brand-kicker">A new kind of open world</div>
+      <h1 class="brand">CO<span>D</span>A</h1>
+      <p class="tagline">Your city. Your choices.</p>
+      <p class="menu-note">An open-world VR playground. Take a drive, find your own route and make the city yours. This is the first playable build.</p>
+      <div class="build-stamp">Prototype 0.1 · Open City</div>
+    </section>
+    <section class="menu-card" id="mainMenu">
+      <p class="screen-title">Select your experience</p>
+      <button class="menu-btn" id="storyBtn"><div><strong>STORY MODE</strong><small>A campaign is planned for a future update.</small></div><span class="arrow">↗</span></button>
+      <button class="menu-btn primary" id="sandboxBtn"><div><strong>SANDBOX MODE</strong><small>Explore the city and take the wheel.</small></div><span class="arrow">→</span></button>
+      <button class="menu-btn" id="settingsBtn"><div><strong>SETTINGS</strong><small>Comfort, graphics and controls.</small></div><span class="arrow">＋</span></button>
+      <div class="tiny-footer">Standalone browser build · Meta Quest 3 target</div>
+    </section>
+    <section class="menu-card" id="storyScreen" hidden>
+      <p class="screen-title">Story mode</p><h2 style="font-size:25px;margin:0 0 12px;letter-spacing:-.04em">The story starts later.</h2>
+      <p class="screen-copy">Story Mode has its own place on the main menu. The campaign, characters and missions will be shaped when the story is ready. For now, jump into Sandbox and explore the first city district.</p>
+      <button class="menu-btn primary" id="storySandboxBtn"><div><strong>PLAY SANDBOX</strong><small>Try the first open-city build.</small></div><span class="arrow">→</span></button>
+      <button class="screen-back" data-back="main">← Back to main menu</button>
+    </section>
+    <section class="menu-card" id="characterScreen" hidden>
+      <p class="screen-title">Sandbox · Choose your character</p><h2 style="font-size:24px;margin:0 0 4px;letter-spacing:-.04em">Who's heading out?</h2>
+      <p class="screen-copy">Pick one to start. You can switch between all three while exploring.</p>
+      <div class="character-list" id="characterCards">
+        <button class="character-card selected" data-character="0" style="--shirt:#b77958"><div class="portrait"><i class="head"></i><i class="hair"></i><i class="body"></i></div><strong>MASON</strong><small>THE ALL-ROUNDER</small></button>
+        <button class="character-card" data-character="1" style="--shirt:#658c91"><div class="portrait"><i class="head" style="background:#8b6046"></i><i class="hair" style="background:#171b20"></i><i class="body"></i></div><strong>RICO</strong><small>THE NIGHT OWL</small></button>
+        <button class="character-card" data-character="2" style="--shirt:#c3a45e"><div class="portrait"><i class="head" style="background:#d0b18f"></i><i class="hair" style="background:#6b5139"></i><i class="body"></i></div><strong>ELI</strong><small>THE OUTSIDER</small></button>
+      </div>
+      <button class="menu-btn primary" id="enterCityBtn"><div><strong>ENTER THE CITY</strong><small>Free roam · No missions required.</small></div><span class="arrow">→</span></button>
+      <button class="screen-back" data-back="main">← Back to main menu</button>
+    </section>
+    <section class="menu-card" id="settingsScreen" hidden>
+      <p class="screen-title">Settings</p><h2 style="font-size:24px;margin:0 0 12px">Make it comfortable.</h2>
+      <p class="screen-copy">These options apply to the prototype. More settings will be added as the game grows.</p>
+      <label style="display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 0;border-top:1px solid #ffffff20;font-size:13px">Graphics quality <select id="qualitySelect" style="background:#23312c;color:#eff4ed;border:1px solid #ffffff35;padding:8px"><option value="balanced">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>
+      <label style="display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 0;border-top:1px solid #ffffff20;font-size:13px">Snap turning <input id="snapTurnToggle" type="checkbox" checked style="width:18px;height:18px;accent-color:#c5d7a1"></label>
+      <p class="modal-foot">Quest tip: use the left stick to move, the right stick to turn, and the controller trigger to interact. Desktop: WASD, mouse-drag to look, E to enter or leave a car, C to change character, Esc for the cheat menu.</p>
+      <button class="screen-back" data-back="main">← Back to main menu</button>
+    </section>
+  </div>
+</div>
+<div id="gameHud" aria-live="polite">
+  <div class="hud-top">
+    <div class="hud-chip"><div class="hud-label">CODA · OPEN CITY</div><div class="hud-value" id="hudCharacter">MASON</div></div>
+    <div class="hud-right"><div class="hud-chip"><div class="hud-label">DISTRICT</div><div class="hud-value" id="hudDistrict">CENTRAL</div></div><div class="hud-chip"><div class="hud-label">WANTED</div><div class="hud-value" id="hudWanted">☆☆☆☆☆</div></div></div>
+  </div>
+  <div class="hud-actions"><button class="hud-action" id="switchCharacterBtn">Change character <span> C </span></button><button class="hud-action" id="openCheatsBtn">Settings / cheats <span> ⚙ </span></button></div>
+  <div class="hud-bottom"><div class="hint-box" id="controlHint">WASD to move · Drag mouse to look · E near a car to drive · C to switch character · Esc for cheats</div><div class="speed-box"><div class="speed-number" id="speedValue">0</div><div class="speed-unit">KM / H</div></div></div>
+</div>
+<div id="cheatModal" role="dialog" aria-modal="true" aria-labelledby="cheatTitle">
+  <div class="modal-card"><div class="modal-head"><div><h2 id="cheatTitle">SANDBOX SETTINGS</h2><p>Quick controls for your free-roam session.</p></div><button class="close-btn" id="closeCheatsBtn">CLOSE ✕</button></div>
+    <div class="cheat-grid">
+      <button class="cheat-btn" data-cheat="spawn"><strong>Spawn a car</strong><small>Drop a fresh car beside you.</small></button>
+      <button class="cheat-btn" data-cheat="repair"><strong>Repair vehicle</strong><small>Reset your current car and position.</small></button>
+      <button class="cheat-btn" data-cheat="teleport"><strong>Teleport to plaza</strong><small>Return to the central garage.</small></button>
+      <button class="cheat-btn" data-cheat="time"><strong>Change time</strong><small>Switch between day and night.</small></button>
+      <button class="cheat-btn" data-cheat="wanted"><strong>Raise wanted level</strong><small>Prototype status indicator for now.</small></button>
+      <button class="cheat-btn" data-cheat="clear"><strong>Clear wanted level</strong><small>Return the wanted indicator to zero.</small></button>
+    </div><p class="modal-foot">This is an early sandbox build: police, missions, damage and traffic systems have not been added yet. Cheat buttons that depend on those systems will arrive with them.</p>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<script type="module">
+import * as THREE from "three";
+import { VRButton } from "three/addons/webxr/VRButton.js";
+
+const $ = id => document.getElementById(id);
+const characters = [
+  {name:"MASON",role:"THE ALL-ROUNDER",shirt:0xb77958,skin:0xc1a58a,hair:0x252522},
+  {name:"RICO",role:"THE NIGHT OWL",shirt:0x658c91,skin:0x8b6046,hair:0x171b20},
+  {name:"ELI",role:"THE OUTSIDER",shirt:0xc3a45e,skin:0xd0b18f,hair:0x6b5139}
+];
+let selectedCharacter=0,started=false,inCar=false,currentCar=null,wantedLevel=0,isNight=false,toastTimer=0,menuMode="";
+const landing=$("landing"),hud=$("gameHud"),cheatModal=$("cheatModal");
+function showMenu(which){["mainMenu","storyScreen","characterScreen","settingsScreen"].forEach(id=>$(id).hidden=id!==which);}
+$("storyBtn").addEventListener("click",()=>showMenu("storyScreen"));
+$("sandboxBtn").addEventListener("click",()=>showMenu("characterScreen"));
+$("storySandboxBtn").addEventListener("click",()=>showMenu("characterScreen"));
+$("settingsBtn").addEventListener("click",()=>showMenu("settingsScreen"));
+document.querySelectorAll("[data-back]").forEach(b=>b.addEventListener("click",()=>showMenu("mainMenu")));
+function selectCharacter(index){selectedCharacter=(index+characters.length)%characters.length;document.querySelectorAll(".character-card").forEach((card,i)=>card.classList.toggle("selected",i===selectedCharacter));$("hudCharacter").textContent=characters[selectedCharacter].name;updateAvatar();}
+document.querySelectorAll(".character-card").forEach(card=>card.addEventListener("click",()=>selectCharacter(Number(card.dataset.character))));
+function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2100);}
+
+// Scene and renderer. The city is deliberately built from lightweight geometry for standalone Quest use.
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xb8c5bd);scene.fog=new THREE.Fog(0xb8c5bd,105,240);
+const cameraRig=new THREE.Group();scene.add(cameraRig);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,500);camera.position.set(0,1.68,0);cameraRig.add(camera);cameraRig.position.set(0,0,12);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType("local-floor");renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xe5eee7,0x5b665d,2.05);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe3bd,1.65);sun.position.set(-42,72,28);scene.add(sun);
+const mat=(color,roughness=.88,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const mats={asphalt:mat(0x343b3c),sidewalk:mat(0x858b80),paint:mat(0xc9c6a9),grass:mat(0x64745d),trunk:mat(0x5d4534),leaf:mat(0x536c52),window:mat(0x78918f,.38,.12),darkGlass:mat(0x344d50,.25,.18),rubber:mat(0x16191a),chrome:mat(0x929a96,.33,.65)};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(340,340),mats.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);
+const buildingColliders=[];
+function box(parent,geometry,material,x,y,z,rx=0,ry=0,rz=0){const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);parent.add(mesh);return mesh;}
+function makeRoads(){
+  for(let n=-3;n<=3;n++){
+    const p=n*42;
+    const roadX=new THREE.Mesh(new THREE.PlaneGeometry(340,9.5),mats.asphalt);roadX.rotation.x=-Math.PI/2;roadX.position.set(0,.005,p);scene.add(roadX);
+    const roadZ=new THREE.Mesh(new THREE.PlaneGeometry(9.5,340),mats.asphalt);roadZ.rotation.x=-Math.PI/2;roadZ.position.set(p,.006,0);scene.add(roadZ);
+    // Pale concrete pavements bordering each street.
+    for(const side of [-1,1]){
+      const sw1=new THREE.Mesh(new THREE.PlaneGeometry(340,2.4),mats.sidewalk);sw1.rotation.x=-Math.PI/2;sw1.position.set(0,.015,p+side*6.1);scene.add(sw1);
+      const sw2=new THREE.Mesh(new THREE.PlaneGeometry(2.4,340),mats.sidewalk);sw2.rotation.x=-Math.PI/2;sw2.position.set(p+side*6.1,.016,0);scene.add(sw2);
+    }
+  }
+  const dummy=new THREE.Object3D();
+  const horizontal=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.5,.12),mats.paint,7*11);
+  const vertical=new THREE.InstancedMesh(new THREE.PlaneGeometry(.12,2.5),mats.paint,7*11);
+  let hi=0,vi=0;
+  for(let n=-3;n<=3;n++)for(let k=-5;k<=5;k++){
+    dummy.position.set(k*22,.021,n*42);dummy.rotation.set(-Math.PI/2,0,0);dummy.updateMatrix();horizontal.setMatrixAt(hi++,dummy.matrix);
+    dummy.position.set(n*42,.022,k*22);dummy.rotation.set(-Math.PI/2,0,0);dummy.updateMatrix();vertical.setMatrixAt(vi++,dummy.matrix);
+  }
+  scene.add(horizontal,vertical);
+}
+makeRoads();
+const frontWindowMatrices=[],sideWindowMatrices=[];
+const windowDummy=new THREE.Object3D();
+const facadeColors=[0xaaa18c,0x87928d,0x9d8773,0x657b7d,0xb6aa98,0x777f79,0x9a9a8d,0x8d7770,0xa5b0a6];
+function building(x,z,w,d,h,color,index){
+  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+  const base=box(g,new THREE.BoxGeometry(w,h,d),mat(color),0,h/2,0);base.castShadow=false;
+  box(g,new THREE.BoxGeometry(w+.35,.38,d+.35),mat(0x555c56),0,h+.18,0);
+  // Ground-floor shopfront and repeating upper windows, kept sparse for mobile performance.
+  const frontZ=d/2+.012;
+  box(g,new THREE.BoxGeometry(w*.72,1.65,.06),mats.darkGlass,0,1.5,frontZ);
+  box(g,new THREE.BoxGeometry(w*.78,.16,.12),mat(0x454b46),0,2.38,frontZ+.01);
+  const floors=Math.max(1,Math.floor((h-3)/3.2));
+  for(let f=0;f<Math.min(4,floors);f++)for(let c=0;c<3;c++){
+    const wx=-w*.34+c*(w*.34);
+    windowDummy.position.set(x+wx,3.25+f*3.05,z+frontZ+.008);windowDummy.rotation.set(0,0,0);windowDummy.updateMatrix();frontWindowMatrices.push(windowDummy.matrix.clone());
+  }
+  // Side windows are instanced after the district is generated to keep draw calls low.
+  for(let f=0;f<Math.min(3,floors);f++)for(let c=0;c<2;c++){
+    windowDummy.position.set(x+w/2+.014,3.3+f*3.05,z+(c-.5)*d*.38);windowDummy.rotation.set(0,0,0);windowDummy.updateMatrix();sideWindowMatrices.push(windowDummy.matrix.clone());
+  }
+  buildingColliders.push({x,z,halfW:w/2,halfD:d/2});
+  if(index%4===0){const sign=box(g,new THREE.BoxGeometry(w*.66,.45,.14),mat(index%8===0?0x9c775a:0x667f77),0,2.9,frontZ+.12);sign.userData.isSign=true;}
+}
+let seed=8191;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+let bIndex=0;
+for(let ix=-3;ix<=2;ix++)for(let iz=-3;iz<=2;iz++){
+  // Leave the four blocks around the central crossroads open for the plaza and garage.
+  if((ix===-1||ix===0)&&(iz===-1||iz===0))continue;
+  const cx=ix*42+21,cz=iz*42+21;
+  const positions=[[-6,-5]];
+  if(rand()>.48)positions.push([6,5]);
+  for(const [ox,oz] of positions){
+    const x=cx+ox+(rand()-.5)*1.5,z=cz+oz+(rand()-.5)*1.5;
+    const w=8.8+rand()*3.0,d=8.8+rand()*3.0,h=8+rand()*15;
+    building(x,z,w,d,h,facadeColors[Math.floor(rand()*facadeColors.length)],bIndex++);
+  }
+}
+const frontWindows=new THREE.InstancedMesh(new THREE.BoxGeometry(.85,1.05,.045),mats.window,frontWindowMatrices.length);
+frontWindowMatrices.forEach((m,i)=>frontWindows.setMatrixAt(i,m));scene.add(frontWindows);
+const sideWindows=new THREE.InstancedMesh(new THREE.BoxGeometry(.045,.95,.8),mats.window,sideWindowMatrices.length);
+sideWindowMatrices.forEach((m,i)=>sideWindows.setMatrixAt(i,m));scene.add(sideWindows);
+// Central garage and a small public square create an obvious landmark and spawn area.
+const plaza=box(scene,new THREE.BoxGeometry(23,.18,18),mat(0x929488),0,.06,0);plaza.receiveShadow=false;
+const plazaLine=mat(0x59675e);
+for(let i=-2;i<=2;i++){
+  const stripe=box(scene,new THREE.BoxGeometry(.09,.025,15),plazaLine,i*4,.16,0);stripe.material=plazaLine;
+}
+const garage= new THREE.Group();garage.position.set(-16,0,-2);scene.add(garage);
+box(garage,new THREE.BoxGeometry(10,5,7),mat(0x747e78),0,2.5,0);
+box(garage,new THREE.BoxGeometry(6,3.6,.12),mat(0x202b29),0,1.9,3.56);
+box(garage,new THREE.BoxGeometry(10.5,.3,7.5),mat(0x444e48),0,5.1,0);
+box(garage,new THREE.BoxGeometry(6.5,.55,.25),mat(0xb8b08c),0,4.6,3.65);
+// Street trees and lamps repeat at the pavement edges.
+for(let n=-2;n<=2;n++)for(let t=-2;t<=2;t++){
+  if(Math.abs(n)===3&&Math.abs(t)===3)continue;
+  for(let side of [-1,1]){
+    const tx=n*42+side*8.1,tz=t*42+8.4;
+    if(Math.abs(tx)<15&&Math.abs(tz)<13)continue;
+    box(scene,new THREE.CylinderGeometry(.16,.22,2.9,7),mats.trunk,tx,1.45,tz);
+    box(scene,new THREE.SphereGeometry(1.35,8,6),mat(0x526b50),tx,3.4,tz);
+  }
+}
+for(let p=-2;p<=2;p++)for(let q=-2;q<=2;q++){
+  const x=p*42+7.3,z=q*42+7.3;if(Math.abs(x)<14&&Math.abs(z)<14)continue;
+  box(scene,new THREE.CylinderGeometry(.07,.1,5.7,6),mat(0x4b5550),x,2.85,z);
+  box(scene,new THREE.BoxGeometry(.9,.12,.12),mat(0x4b5550),x+.38,5.6,z);
+  box(scene,new THREE.BoxGeometry(.42,.15,.3),mat(0xe0d7af,.3),x+.72,5.55,z);
+}
+
+// A simple first-person body gives each selected character a different outfit.
+const avatar=new THREE.Group();cameraRig.add(avatar);
+const avatarTorso=box(avatar,new THREE.CapsuleGeometry(.25,.52,4,8),mat(characters[0].shirt),0,.94,-.17);
+const avatarLeftArm=box(avatar,new THREE.CapsuleGeometry(.075,.48,4,7),mat(characters[0].shirt),-.34,1.05,-.15,0,0,-.18);
+const avatarRightArm=box(avatar,new THREE.CapsuleGeometry(.075,.48,4,7),mat(characters[0].shirt),.34,1.05,-.15,0,0,.18);
+const avatarLeftLeg=box(avatar,new THREE.CapsuleGeometry(.09,.5,4,7),mat(0x343a38),-.14,.34,-.12);
+const avatarRightLeg=box(avatar,new THREE.CapsuleGeometry(.09,.5,4,7),mat(0x343a38),.14,.34,-.12);
+function updateAvatar(){avatarTorso.material.color.setHex(characters[selectedCharacter].shirt);avatarLeftArm.material.color.setHex(characters[selectedCharacter].shirt);avatarRightArm.material.color.setHex(characters[selectedCharacter].shirt);}
+
+// Vehicle models are lightweight meshes with a basic arcade driving controller.
+const cars=[];
+const carColors=[0x9f5948,0x536c73,0xc4bda4,0x4a5150,0x8e795f];
+function createCar(x,z,color=carColors[cars.length%carColors.length],yaw=0){
+  const root=new THREE.Group();root.position.set(x,0,z);root.rotation.y=yaw;scene.add(root);
+  const shell=box(root,new THREE.BoxGeometry(2.05,.72,4.35),mat(color,.52,.08),0,.82,0);
+  box(root,new THREE.BoxGeometry(1.62,.66,2.18),mats.darkGlass,0,1.48,-.15);
+  box(root,new THREE.BoxGeometry(1.66,.12,2.18),mat(color),0,1.83,-.15);
+  box(root,new THREE.BoxGeometry(2.08,.18,1.05),mat(color),0,.52,1.45);
+  box(root,new THREE.BoxGeometry(2.08,.18,.9),mat(color),0,.52,-1.58);
+  for(let side of [-1,1]){
+    box(root,new THREE.BoxGeometry(.08,.35,.12),mat(0xe6d8ae,.4),side*1.02,.9,-2.12);
+    box(root,new THREE.BoxGeometry(.08,.25,.12),mat(0x8b433b,.4),side*1.02,.78,2.12);
+  }
+  const wheels=[];
+  for(let sx of [-1,1])for(let sz of [-1,1]){
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,12),mats.rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(sx*1.06,.4,sz*1.38);root.add(wheel);wheels.push(wheel);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.23,10),mats.chrome);hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);root.add(hub);
+  }
+  const headlamp=mat(0xe8dfb4,.3),tail=mat(0xa34e42,.35);
+  for(let sx of [-.66,.66]){box(root,new THREE.BoxGeometry(.35,.2,.08),headlamp,sx,.93,-2.19);box(root,new THREE.BoxGeometry(.35,.18,.08),tail,sx,.9,2.19);}
+  const steering=box(root,new THREE.TorusGeometry(.27,.045,8,20),mats.rubber,-.38,1.28,-.35,Math.PI/2,0,0);
+  const car={root,wheels,shell,steering,velocity:0,steer:0,health:100,home:new THREE.Vector3(x,0,z),homeYaw:yaw};cars.push(car);return car;
+}
+createCar(3,9,0x9f5948,0);createCar(9,-5,0x536c73,Math.PI/2);createCar(-24,8,0xc4bda4,0);
+function nearestCar(){let best=null,bestD=Infinity;for(const c of cars){const d=c.root.position.distanceTo(new THREE.Vector3(cameraRig.position.x,0,cameraRig.position.z));if(d<bestD){best=c;bestD=d;}}return bestD<4.2?best:null;}
+function enterCar(car){if(!car)return;if(inCar){exitCar();return;}currentCar=car;inCar=true;car.velocity=0;toast("Entered vehicle · Use WASD or the left stick to drive.");updateHint();}
+function exitCar(){if(!inCar||!currentCar)return;const car=currentCar;const right=new THREE.Vector3(Math.cos(car.root.rotation.y),0,Math.sin(car.root.rotation.y));cameraRig.position.copy(car.root.position).addScaledVector(right,2.8);cameraRig.position.y=0;cameraRig.rotation.y=car.root.rotation.y;car.velocity=0;inCar=false;currentCar=null;toast("You left the vehicle.");updateHint();}
+function repairCar(){if(!currentCar&&cars.length)currentCar=nearestCar()||cars[0];if(currentCar){currentCar.root.position.copy(currentCar.home);currentCar.root.rotation.y=currentCar.homeYaw;currentCar.velocity=0;currentCar.health=100;if(inCar)cameraRig.position.copy(currentCar.root.position);toast("Vehicle repaired and returned to its parking spot.");}else toast("No vehicle to repair yet.");}
+
+// Cheat menu has both a desktop/touch overlay and a 3D panel for VR controller-ray interaction.
+const panelCanvas=document.createElement("canvas");panelCanvas.width=1000;panelCanvas.height=720;const pctx=panelCanvas.getContext("2d");const panelTexture=new THREE.CanvasTexture(panelCanvas);panelTexture.colorSpace=THREE.SRGBColorSpace;
+const vrPanel=new THREE.Mesh(new THREE.PlaneGeometry(1.18,.85),new THREE.MeshBasicMaterial({map:panelTexture,transparent:true,side:THREE.DoubleSide}));vrPanel.position.set(0,0,-1.55);vrPanel.visible=false;camera.add(vrPanel);
+let vrPanelMode="cheats";
+const panelButtons=[];
+function drawVrPanel(){pctx.clearRect(0,0,1000,720);pctx.fillStyle="rgba(12,22,20,.96)";pctx.fillRect(0,0,1000,720);pctx.strokeStyle="rgba(205,222,188,.55)";pctx.lineWidth=3;pctx.strokeRect(12,12,976,696);pctx.fillStyle="#c5d7a1";pctx.font="800 30px sans-serif";pctx.fillText(vrPanelMode==="cheats"?"CODA  /  SANDBOX SETTINGS":"CODA  /  CHANGE CHARACTER",48,68);pctx.fillStyle="#aebbb0";pctx.font="22px sans-serif";pctx.fillText("Point a controller and press the trigger to select.",48,108);panelButtons.length=0;
+  const items=vrPanelMode==="cheats"?[
+    ["SPAWN A CAR","Create a vehicle beside you","spawn"],["REPAIR VEHICLE","Return your car to its bay","repair"],["TELEPORT TO PLAZA","Back to the central garage","teleport"],[isNight?"SET DAYTIME":"SET NIGHT-TIME","Change the city lighting","time"],["RAISE WANTED LEVEL","Prototype status indicator","wanted"],["CLEAR WANTED LEVEL","Reset wanted status","clear"],["CLOSE MENU","Back to the city","close"]
+  ]:[
+    ["MASON","The all-rounder","char0"],["RICO","The night owl","char1"],["ELI","The outsider","char2"],["BACK","Return to the city","close"]
+  ];
+  const cols=2,gap=18,w=438,h=112,startY=150;
+  items.forEach((item,i)=>{const col=i%cols,row=Math.floor(i/cols),x=48+col*(w+gap),y=startY+row*(h+18);pctx.fillStyle="#24342e";pctx.fillRect(x,y,w,h);pctx.strokeStyle="#6f866c";pctx.strokeRect(x,y,w,h);pctx.fillStyle="#eef2e9";pctx.font="800 25px sans-serif";pctx.fillText(item[0],x+22,y+43);pctx.fillStyle="#aebbb0";pctx.font="18px sans-serif";pctx.fillText(item[1],x+22,y+75);panelButtons.push({x,y,w,h,action:item[2]});});
+  panelTexture.needsUpdate=true;
+}
+function setVrPanel(mode){vrPanelMode=mode;drawVrPanel();vrPanel.visible=true;menuMode=mode;}
+function closeVrPanel(){vrPanel.visible=false;menuMode="";}
+function runCheat(action){switch(action){case"spawn":{const pos=cameraRig.position.clone();const dir=new THREE.Vector3(0,0,-1).applyQuaternion(cameraRig.quaternion);pos.addScaledVector(dir,4);createCar(pos.x,pos.z,carColors[cars.length%carColors.length],cameraRig.rotation.y);toast("A new car has been spawned nearby.");break;}case"repair":repairCar();break;case"teleport":if(inCar){inCar=false;currentCar=null;}cameraRig.position.set(0,0,12);cameraRig.rotation.set(0,0,0);toast("Back at the central plaza.");break;case"time":setNight(!isNight);break;case"wanted":wantedLevel=Math.min(5,wantedLevel+1);updateWanted();toast("Wanted level: "+wantedLevel+" · Police are not in this build yet.");break;case"clear":wantedLevel=0;updateWanted();toast("Wanted level cleared.");break;case"close":closeVrPanel();cheatModal.style.display="none";break;case"char0":case"char1":case"char2":selectCharacter(Number(action.slice(-1)));closeVrPanel();toast("Playing as "+characters[selectedCharacter].name+".");break;}}
+function toggleCheats(){if(renderer.xr.isPresenting){if(vrPanel.visible){closeVrPanel();}else setVrPanel("cheats");}else{cheatModal.style.display="flex";}}
+function openCharacters(){if(renderer.xr.isPresenting){setVrPanel("characters");}else{cheatModal.style.display="flex";$("cheatTitle").textContent="CHANGE CHARACTER";document.querySelector(".modal-head p").textContent="Choose who you want to explore as.";document.querySelector(".cheat-grid").innerHTML=characters.map((c,i)=>'<button class="cheat-btn" data-character-pick="'+i+'"><strong>'+c.name+'</strong><small>'+c.role+'</small></button>').join("");document.querySelectorAll("[data-character-pick]").forEach(b=>b.addEventListener("click",()=>{selectCharacter(Number(b.dataset.characterPick));restoreCheatButtons();cheatModal.style.display="none";}));}}
+const originalCheatGrid=document.querySelector(".cheat-grid").innerHTML;
+function restoreCheatButtons(){document.querySelector(".cheat-grid").innerHTML=originalCheatGrid;document.querySelectorAll("[data-cheat]").forEach(b=>b.addEventListener("click",()=>{runCheat(b.dataset.cheat);cheatModal.style.display="none";}));$("cheatTitle").textContent="SANDBOX SETTINGS";document.querySelector(".modal-head p").textContent="Quick controls for your free-roam session.";}
+restoreCheatButtons();
+$("openCheatsBtn").addEventListener("click",toggleCheats);$("closeCheatsBtn").addEventListener("click",()=>{restoreCheatButtons();cheatModal.style.display="none";});$("switchCharacterBtn").addEventListener("click",openCharacters);
+function updateWanted(){$("hudWanted").textContent=("★".repeat(wantedLevel)+"☆".repeat(5-wantedLevel));}
+function setNight(night){isNight=night;const bg=night?0x222c32:0xb8c5bd;scene.background.setHex(bg);scene.fog.color.setHex(bg);sun.intensity=night?.35:1.65;hemi.intensity=night?1.25:2.05;toast(night?"Night has fallen over the city.":"Daylight is back.");}
+function updateHint(){if(inCar){$("controlHint").textContent="Driving · W / ↑ accelerate · S / ↓ brake · A / D steer · E exit · Esc settings";}else{$("controlHint").textContent=renderer.xr.isPresenting?"Left stick to move · Right stick to turn · Trigger near a car to enter · X changes character · B opens settings":"WASD to move · Drag mouse to look · E near a car to drive · C to switch character · Esc for cheats";}}
+
+// Desktop input and simple pointer-look.
+const keys={};let yaw=0,pitch=0,drag=false,lastX=0,lastY=0;addEventListener("keydown",e=>{keys[e.code]=true;if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();if(!started)return;if(e.code==="Escape"){cheatModal.style.display=cheatModal.style.display==="flex"?"none":"flex";}if(e.code==="KeyC")selectCharacter(selectedCharacter+1);if(e.code==="KeyE"){if(inCar)exitCar();else enterCar(nearestCar());}});addEventListener("keyup",e=>keys[e.code]=false);
+renderer.domElement.addEventListener("pointerdown",e=>{if(renderer.xr.isPresenting)return;drag=true;lastX=e.clientX;lastY=e.clientY;});addEventListener("pointerup",()=>drag=false);addEventListener("pointermove",e=>{if(!drag||renderer.xr.isPresenting||!started)return;yaw-=(e.clientX-lastX)*.0035;pitch-=(e.clientY-lastY)*.0035;pitch=Math.max(-1.15,Math.min(1.15,pitch));lastX=e.clientX;lastY=e.clientY;camera.rotation.set(pitch,yaw,0);});
+$("qualitySelect").addEventListener("change",e=>{const value=e.target.value;const ratio=value==="high"?1.6:value==="low"?.85:1.2;renderer.setPixelRatio(Math.min(devicePixelRatio,ratio));renderer.setSize(innerWidth,innerHeight);toast("Graphics preset: "+(value==="low"?"Performance":value==="high"?"High":"Balanced"));});
+$("enterCityBtn").addEventListener("click",()=>{started=true;landing.style.display="none";hud.style.display="block";cameraRig.position.set(0,0,12);selectCharacter(selectedCharacter);updateHint();toast("Welcome to the city. Find a car and take a drive.");});
+
+// WebXR controller input: thumbstick locomotion, trigger interaction, B/settings and X/character swap.
+const controllers=[];const raycaster=new THREE.Raycaster();let snapCooldown=0;
+for(let i=0;i<2;i++){
+  const controller=renderer.xr.getController(i);cameraRig.add(controller);
+  const rayGeom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-4)]);const rayLine=new THREE.Line(rayGeom,new THREE.LineBasicMaterial({color:0xc5d7a1,transparent:true,opacity:.75}));rayLine.visible=false;controller.add(rayLine);
+  const state={controller,index:i,source:null,rayLine,prevButtons:[]};controller.addEventListener("connected",e=>{state.source=e.data;});controller.addEventListener("disconnected",()=>{state.source=null;});controller.addEventListener("selectstart",()=>{if(!started)return;if(vrPanel.visible){activateVrPanel(controller);}else if(!inCar){const car=nearestCar();if(car)enterCar(car);}});controllers.push(state);
+}
+function activateVrPanel(controller){raycaster.set(controller.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).applyQuaternion(controller.getWorldQuaternion(new THREE.Quaternion())));const hits=raycaster.intersectObject(vrPanel,false);if(!hits.length||!hits[0].uv)return;const uv=hits[0].uv,x=uv.x*1000,y=(1-uv.y)*720;const b=panelButtons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b)runCheat(b.action);}
+function gamepadAxes(gp){const a=gp.axes||[];return a.length>=4?{x:a[2]||0,y:a[3]||0}:{x:a[0]||0,y:a[1]||0};}
+function handleXRInput(dt){if(!renderer.xr.isPresenting)return;let moveX=0,moveY=0,steerX=0,turnX=0,throttle=0,brake=0;
+  for(const state of controllers){const gp=state.source?.gamepad;if(!gp)continue;const axes=gamepadAxes(gp);if(state.index===0){moveX=axes.x;moveY=axes.y;if(inCar){steerX=axes.x;if(axes.y<-.18)throttle=Math.max(throttle,-axes.y);if(axes.y>.18)brake=Math.max(brake,axes.y);}}else{turnX=axes.x;}
+    const buttons=gp.buttons||[];const just=(idx)=>!!buttons[idx]?.pressed&&!state.prevButtons[idx];
+    if(state.index===1&&just(5))toggleCheats();
+    if(state.index===0&&just(4))selectCharacter(selectedCharacter+1);
+    if(state.index===1&&just(4)&&!inCar&&!vrPanel.visible){const car=nearestCar();if(car)enterCar(car);}
+    if(state.index===1&&just(4)&&inCar)exitCar();
+    state.prevButtons=buttons.map(b=>!!b.pressed);
+  }
+  if(vrPanel.visible){controllers.forEach(s=>s.rayLine.visible=true);}else controllers.forEach(s=>s.rayLine.visible=false);
+  if(inCar&&currentCar){driveCar(dt,throttle,brake,steerX);}else{
+    if(Math.abs(moveX)>.12||Math.abs(moveY)>.12){const forward=camera.getWorldDirection(new THREE.Vector3());forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();cameraRig.position.addScaledVector(forward,-moveY*7*dt);cameraRig.position.addScaledVector(right,moveX*7*dt);}
+    if(Math.abs(turnX)>.75&&snapCooldown<=0&&$("snapTurnToggle").checked){cameraRig.rotation.y+=Math.sign(turnX)*Math.PI/4;snapCooldown=.32;}
+  }
+}
+function collidesWithBuilding(pos){for(const b of buildingColliders){if(pos.x>b.x-b.halfW-1.3&&pos.x<b.x+b.halfW+1.3&&pos.z>b.z-b.halfD-2.5&&pos.z<b.z+b.halfD+2.5)return true;}return false;}
+function driveCar(dt,throttle,brake,steer){const car=currentCar;if(!car)return;const old=car.root.position.clone();if(throttle>0)car.velocity=Math.min(25,car.velocity+throttle*13*dt);else car.velocity*=Math.max(0,1-1.2*dt);if(brake>0)car.velocity*=Math.max(0,1-4.5*brake*dt);if(brake>.1&&Math.abs(car.velocity)<.5&&throttle===0)car.velocity=-brake*4;
+  const speedFactor=Math.min(1,Math.abs(car.velocity)/5);car.steer=THREE.MathUtils.lerp(car.steer,steer,.12);car.root.rotation.y+=car.steer*1.25*speedFactor*dt*Math.sign(car.velocity||1);
+  const fwd=new THREE.Vector3(Math.sin(car.root.rotation.y),0,-Math.cos(car.root.rotation.y));car.root.position.addScaledVector(fwd,car.velocity*dt);
+  if(Math.abs(car.root.position.x)>154||Math.abs(car.root.position.z)>154||collidesWithBuilding(car.root.position)){car.root.position.copy(old);car.velocity*=-.18;}
+  car.wheels.forEach(w=>{w.rotation.x+=car.velocity*dt*1.8;});car.steering.rotation.z=-car.steer*.65;
+  cameraRig.position.copy(car.root.position);cameraRig.position.y=0;cameraRig.rotation.y=car.root.rotation.y;
+}
+
+function updateDesktop(dt){if(!started||renderer.xr.isPresenting)return;if(inCar&&currentCar){const throttle=(keys.KeyW||keys.ArrowUp)?1:0,brake=(keys.KeyS||keys.ArrowDown)?1:0,steer=(keys.KeyA||keys.ArrowLeft)?-1:(keys.KeyD||keys.ArrowRight)?1:0;driveCar(dt,throttle,brake,steer);}else{
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(6.3*dt);const next=cameraRig.position.clone().add(move);if(!collidesWithBuilding(next))cameraRig.position.copy(next);}
+}}
+const clock=new THREE.Clock();let frameCount=0;
+renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);snapCooldown=Math.max(0,snapCooldown-dt);if(started){updateDesktop(dt);handleXRInput(dt);const near=nearestCar();if(!inCar&&near){$("controlHint").textContent=renderer.xr.isPresenting?"Near vehicle · Press the right controller A button or trigger to enter":"Near vehicle · Press E to get in";}else if(!inCar&&!renderer.xr.isPresenting){$("controlHint").textContent="WASD to move · Drag mouse to look · Find a car and press E · C to switch · Esc for cheats";}
+  $("speedValue").textContent=inCar&&currentCar?Math.round(Math.abs(currentCar.velocity)*3.6):0;
+  const x=cameraRig.position.x,z=cameraRig.position.z;$("hudDistrict").textContent=Math.abs(x)<25&&Math.abs(z)<25?"CENTRAL":Math.abs(x)>70?"OUTER STREETS":Math.abs(z)>70?"NORTH / SOUTH":"MIDTOWN";
+  if(frameCount++%12===0&&renderer.xr.isPresenting&&vrPanel.visible)drawVrPanel();}
+  renderer.render(scene,camera);
+});
+
+// Ask for DOM overlay where supported so the regular in-game controls remain tappable in-headset.
+const vrButton=VRButton.createButton(renderer,{sessionInit:{optionalFeatures:["local-floor","bounded-floor","dom-overlay"],domOverlay:{root:document.body}}});
+vrButton.id="vrButton";vrButton.textContent="ENTER VR";document.body.appendChild(vrButton);vrButton.style.display="block";
+renderer.xr.addEventListener("sessionstart",()=>{if(started)updateHint();toast("VR connected · Left stick moves · Right stick turns · B opens cheats.");});
+renderer.xr.addEventListener("sessionend",()=>{closeVrPanel();updateHint();});
+
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
