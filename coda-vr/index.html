@@ -279,13 +279,13 @@ function restoreCheatButtons(){document.querySelector(".cheat-grid").innerHTML=o
 restoreCheatButtons();
 $("openCheatsBtn").addEventListener("click",toggleCheats);$("closeCheatsBtn").addEventListener("click",()=>{restoreCheatButtons();cheatModal.style.display="none";});$("switchCharacterBtn").addEventListener("click",openCharacters);
 function updateWanted(){$("hudWanted").textContent=("★".repeat(wantedLevel)+"☆".repeat(5-wantedLevel));}
-function setNight(night){isNight=night;const bg=night?0x222c32:0xb8c5bd;scene.background.setHex(bg);scene.fog.color.setHex(bg);sun.intensity=night?.35:1.65;hemi.intensity=night?1.25:2.05;toast(night?"Night has fallen over the city.":"Daylight is back.");}
+function setNight(night){isNight=night;const bg=night?0x222c32:0xb8c5bd;scene.background.setHex(bg);scene.fog.color.setHex(bg);sun.intensity=night ? 0.35 : 1.65;hemi.intensity=night?1.25:2.05;toast(night?"Night has fallen over the city.":"Daylight is back.");}
 function updateHint(){if(inCar){$("controlHint").textContent="Driving · W / ↑ accelerate · S / ↓ brake · A / D steer · E exit · Esc settings";}else{$("controlHint").textContent=renderer.xr.isPresenting?"Left stick to move · Right stick to turn · Trigger near a car to enter · X changes character · B opens settings":"WASD to move · Drag mouse to look · E near a car to drive · C to switch character · Esc for cheats";}}
 
 // Desktop input and simple pointer-look.
 const keys={};let yaw=0,pitch=0,drag=false,lastX=0,lastY=0;addEventListener("keydown",e=>{keys[e.code]=true;if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();if(!started)return;if(e.code==="Escape"){cheatModal.style.display=cheatModal.style.display==="flex"?"none":"flex";}if(e.code==="KeyC")selectCharacter(selectedCharacter+1);if(e.code==="KeyE"){if(inCar)exitCar();else enterCar(nearestCar());}});addEventListener("keyup",e=>keys[e.code]=false);
 renderer.domElement.addEventListener("pointerdown",e=>{if(renderer.xr.isPresenting)return;drag=true;lastX=e.clientX;lastY=e.clientY;});addEventListener("pointerup",()=>drag=false);addEventListener("pointermove",e=>{if(!drag||renderer.xr.isPresenting||!started)return;yaw-=(e.clientX-lastX)*.0035;pitch-=(e.clientY-lastY)*.0035;pitch=Math.max(-1.15,Math.min(1.15,pitch));lastX=e.clientX;lastY=e.clientY;camera.rotation.set(pitch,yaw,0);});
-$("qualitySelect").addEventListener("change",e=>{const value=e.target.value;const ratio=value==="high"?1.6:value==="low"?.85:1.2;renderer.setPixelRatio(Math.min(devicePixelRatio,ratio));renderer.setSize(innerWidth,innerHeight);toast("Graphics preset: "+(value==="low"?"Performance":value==="high"?"High":"Balanced"));});
+$("qualitySelect").addEventListener("change",e=>{const value=e.target.value;const ratio=value==="high"?1.6:value==="low"?0.85:1.2;renderer.setPixelRatio(Math.min(devicePixelRatio,ratio));renderer.setSize(innerWidth,innerHeight);toast("Graphics preset: "+(value==="low"?"Performance":value==="high"?"High":"Balanced"));});
 $("enterCityBtn").addEventListener("click",()=>{started=true;landing.style.display="none";hud.style.display="block";cameraRig.position.set(0,0,12);selectCharacter(selectedCharacter);updateHint();toast("Welcome to the city. Find a car and take a drive.");});
 
 // WebXR controller input: thumbstick locomotion, trigger interaction, B/settings and X/character swap.
@@ -333,7 +333,7 @@ renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);snapCoold
 });
 
 // Ask for DOM overlay where supported so the regular in-game controls remain tappable in-headset.
-const vrButton=VRButton.createButton(renderer,{sessionInit:{optionalFeatures:["local-floor","bounded-floor","dom-overlay"],domOverlay:{root:document.body}}});
+const vrButton=VRButton.createButton(renderer,{optionalFeatures:["local-floor","bounded-floor","dom-overlay"],domOverlay:{root:document.body}});
 vrButton.id="vrButton";vrButton.textContent="ENTER VR";document.body.appendChild(vrButton);vrButton.style.display="block";
 renderer.xr.addEventListener("sessionstart",()=>{if(started)updateHint();toast("VR connected · Left stick moves · Right stick turns · B opens cheats.");});
 renderer.xr.addEventListener("sessionend",()=>{closeVrPanel();updateHint();});
