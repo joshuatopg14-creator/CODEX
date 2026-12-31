@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>OGGA BOGGA! — Giant Caveman Arena</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fc6df;font-family:system-ui,sans-serif}canvas{display:block}
+#intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:18px;background:linear-gradient(180deg,#153148bb,#071b1acc)}
+#card{width:min(92vw,500px);padding:24px;border:3px solid #48301e;border-radius:22px;background:#f4d89b;color:#352416;text-align:center;box-shadow:0 12px 0 #6b462b,0 24px 70px #08152199}
+#logo{font-size:clamp(36px,8vw,60px);font-weight:1000;letter-spacing:2px;text-shadow:3px 4px 0 #d49a45;margin:4px 0 10px}
+#card p{font-size:14px;line-height:1.5;margin:9px 0;color:#503922}
+#start{border:0;border-radius:13px;background:#4b842f;color:white;font-weight:900;font-size:17px;padding:14px 28px;box-shadow:0 5px 0 #2d531e;cursor:pointer;margin:8px}
+#sub{font-size:11px!important;color:#725537!important}
+#score{position:fixed;z-index:4;right:14px;top:14px;padding:10px 15px;border:2px solid #4c321f;border-radius:14px;background:#f4d89bee;color:#342313;font-weight:900;pointer-events:none;font-size:13px}
+#help{position:fixed;z-index:4;left:14px;bottom:14px;max-width:min(85vw,360px);padding:9px 12px;border-radius:12px;background:#10291ccc;color:#fff2d6;font-size:12px;line-height:1.4;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="intro"><div id="card">
+ <div id="logo">OGGA BOGGA!</div>
+ <p><b>GIANT CAVEMAN ARENA</b></p>
+ <p>You are the giant caveman. Tiny tribes are rushing your island. Use your enormous fists to defend yourself and clear each wave.</p>
+ <p><b>Quest 3:</b> press START, then use the browser's Enter VR button. Swing your giant fists into the tiny cavemen.<br><b>Desktop:</b> WASD to move, mouse to look, click to punch.</p>
+ <button id="start">START PLAYING</button>
+ <p id="sub">Unofficial fan-made browser remake. Not affiliated with DaniDev.</p>
+</div></div>
+<div id="score">DEFEATED: <span id="count">0</span> &nbsp;|&nbsp; WAVE <span id="wave">1</span> &nbsp;|&nbsp; <span id="health">♥ ♥ ♥ ♥ ♥</span></div>
+<div id="help">You are the giant caveman. Fight off the tiny tribes with your huge fists. Clear each wave and protect your hearts.</div>
+<div id="end" style="display:none;position:fixed;z-index:12;inset:0;place-items:center;background:#071b1acc;padding:20px"><div style="background:#f4d89b;color:#352416;border:3px solid #48301e;border-radius:22px;padding:26px;text-align:center;width:min(90vw,420px);box-shadow:0 12px 0 #6b462b"><h1 style="margin:0 0 10px">TRIBE OVERWHELMED!</h1><p>You were surrounded. Have another go?</p><button id="restart" style="border:0;border-radius:12px;background:#4b842f;color:white;font-weight:900;font-size:17px;padding:13px 24px">TRY AGAIN</button></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fc6df);
+scene.fog = new THREE.Fog(0x8fc6df, 24, 65);
+const rig = new THREE.Group();
+scene.add(rig);
+const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, .05, 120);
+camera.position.set(0, 1.65, 0);
+rig.add(camera);
+
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe7f8ff, 0x55603a, 2.1));
+const sun = new THREE.DirectionalLight(0xffedc5, 2.2);
+sun.position.set(-9,16,8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left = -22; sun.shadow.camera.right = 22;
+sun.shadow.camera.top = 22; sun.shadow.camera.bottom = -22;
+scene.add(sun);
+
+const mat = (c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const grass=mat(0x739c45), arenaGrass=mat(0x8eae53), stone=mat(0x777b70);
+const darkStone=mat(0x4b5148), bark=mat(0x704528), leafA=mat(0x347744);
+const leafB=mat(0x5a9648), sand=mat(0xc7a56e);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(110,110),grass);
+ground.rotation.x=-Math.PI/2; ground.position.y=-.035; ground.receiveShadow=true; scene.add(ground);
+const arena=new THREE.Mesh(new THREE.CircleGeometry(7.6,64),arenaGrass);
+arena.rotation.x=-Math.PI/2; arena.position.y=.005; arena.receiveShadow=true; scene.add(arena);
+const border=new THREE.Mesh(new THREE.TorusGeometry(7.55,.17,8,64),darkStone);
+border.rotation.x=Math.PI/2; border.position.y=.09; scene.add(border);
+
+function addTree(x,z,s=1){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*s,.27*s,2.7*s,7),bark);
+ trunk.position.set(x,1.35*s,z); trunk.castShadow=true; scene.add(trunk);
+ for(let j=0;j<3;j++){
+  const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((.85+Math.random()*.2)*s,1),j%2?leafA:leafB);
+  crown.position.set(x+(Math.random()-.5)*.65*s,2.75*s+Math.random()*.65*s,z+(Math.random()-.5)*.65*s);
+  crown.scale.y=.8; crown.castShadow=true; scene.add(crown);
+ }
+}
+for(let i=0;i<26;i++){
+ const a=i/26*Math.PI*2,r=10+Math.random()*3;
+ addTree(Math.cos(a)*r,Math.sin(a)*r,.8+Math.random()*.5);
+}
+function addHut(x,z,s=1){
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(.95*s,.95*s,1.45*s,7),sand);
+ base.position.set(x,.72*s,z); base.castShadow=true; base.receiveShadow=true; scene.add(base);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(1.25*s,.85*s,7),bark);
+ roof.position.set(x,1.78*s,z); roof.castShadow=true; scene.add(roof);
+ const door=new THREE.Mesh(new THREE.BoxGeometry(.38*s,.72*s,.08),darkStone);
+ door.position.set(x,.36*s,z-.93*s); scene.add(door);
+}
+addHut(-9,-3,1.1); addHut(9,-3,.95);
+for(let i=0;i<18;i++){
+ const a=i/18*Math.PI*2,r=7.9+Math.random()*1.2;
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.45,0),i%2?stone:darkStone);
+ rock.position.set(Math.cos(a)*r,.24,Math.sin(a)*r);
+ rock.rotation.set(Math.random(),Math.random(),Math.random()); rock.castShadow=true; scene.add(rock);
+}
+for(let i=0;i<18;i++){
+ const pebble=new THREE.Mesh(new THREE.DodecahedronGeometry(.12+Math.random()*.16,0),sand);
+ const a=Math.random()*Math.PI*2,r=1.8+Math.random()*5.2;
+ pebble.position.set(Math.cos(a)*r,.07,Math.sin(a)*r); pebble.castShadow=true; scene.add(pebble);
+}
+
+// A small world-space sign keeps the score visible in VR.
+const signCanvas=document.createElement('canvas'); signCanvas.width=768; signCanvas.height=256;
+const signCtx=signCanvas.getContext('2d');
+function drawSign(defeated,displayWave=1,health=5,status=''){ 
+ signCtx.clearRect(0,0,768,256);
+ signCtx.fillStyle='#4b321f'; signCtx.fillRect(0,0,768,256);
+ signCtx.fillStyle='#edcf8c'; signCtx.fillRect(10,10,748,236);
+ signCtx.textAlign='center'; signCtx.fillStyle='#472d19';
+ signCtx.font='bold 64px system-ui'; signCtx.fillText('OGGA BOGGA!',384,82);
+ signCtx.font='bold 40px system-ui'; signCtx.fillText('WAVE '+displayWave+'   •   DEFEATED '+defeated,384,151);
+ signCtx.font='bold 28px system-ui'; signCtx.fillText(status||('HEALTH  '+('♥ '.repeat(health)).trim()),384,207);
+}
+drawSign(0);
+const signTexture=new THREE.CanvasTexture(signCanvas);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.2,1.4),new THREE.MeshBasicMaterial({map:signTexture}));
+sign.position.set(0,3.6,-7.6); scene.add(sign);
+for(const x of [-1.85,1.85]){
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,2.1,6),bark);
+ post.position.set(x,1.05,-7.55); post.castShadow=true; scene.add(post);
+}
+
+// Original low-poly caveman models made from simple shapes.
+const skinMats=[mat(0xc98b55),mat(0xb97749),mat(0xd7a06c),mat(0xa96740)];
+const hairMats=[mat(0x39271e),mat(0x513522),mat(0x2e2925)];
+const clothMats=[mat(0x537b37),mat(0x8a6338),mat(0x687a43)];
+const white=mat(0xfff4d9), pupil=mat(0x241b16), mouth=mat(0x5a2c20);
+const cavemen=[];
+const puffs=[];
+let defeated=0, wave=1, playerHealth=5, waveDelay=0, gameOver=false, playerDamageCooldown=0;
+const playerWorld=new THREE.Vector3();
+function part(parent,geo,material,pos,scale,rot){
+ const mesh=new THREE.Mesh(geo,material);
+ mesh.position.set(...pos);
+ if(scale)mesh.scale.set(...scale);
+ if(rot)mesh.rotation.set(...rot);
+ mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+}
+function addCaveman(index){
+ const root=new THREE.Group();
+ const skin=skinMats[index%skinMats.length], hair=hairMats[index%hairMats.length];
+ const cloth=clothMats[index%clothMats.length];
+ part(root,new THREE.CapsuleGeometry(.14,.17,3,7),skin,[0,.29,0]);
+ part(root,new THREE.SphereGeometry(.175,10,8),skin,[0,.58,-.015],[1,1,.94]);
+ part(root,new THREE.SphereGeometry(.18,9,7),hair,[0,.69,.015],[1,.55,1.05]);
+ for(let t=0;t<3;t++)part(root,new THREE.SphereGeometry(.065,7,6),hair,[(t-1)*.105,.77,.015]);
+ for(const side of [-1,1]){
+  part(root,new THREE.SphereGeometry(.035,8,6),white,[side*.064,.605,-.164]);
+  part(root,new THREE.SphereGeometry(.018,7,6),pupil,[side*.064,.604,-.195]);
+  const arm=part(root,new THREE.CapsuleGeometry(.045,.16,3,6),skin,[side*.205,.32,-.005]);
+  arm.rotation.z=side*-.48;
+  const leg=part(root,new THREE.CapsuleGeometry(.045,.12,3,6),skin,[side*.09,.105,0]);
+  leg.rotation.z=side*.08;
+ }
+ part(root,new THREE.SphereGeometry(.04,8,6),skin,[0,.56,-.19],[.8,1,1]);
+ part(root,new THREE.SphereGeometry(.045,8,6),mouth,[0,.505,-.17],[1,.36,.5]);
+ part(root,new THREE.CylinderGeometry(.14,.19,.17,7),cloth,[0,.19,0]);
+ part(root,new THREE.TorusGeometry(.145,.018,5,12),bark,[0,.245,0]);
+ part(root,new THREE.ConeGeometry(.095,.23,5),cloth,[0,.13,-.15],[1,1,1],[Math.PI/2,0,0]);
+ root.scale.setScalar(.82+Math.random()*.22);
+ const a=Math.random()*Math.PI*2,r=5.3+Math.random()*1.5;
+ const home=new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r);
+ root.position.copy(home); root.rotation.y=Math.random()*Math.PI*2; scene.add(root);
+ cavemen.push({root,home,velocity:new THREE.Vector3(),cooldown:0,stun:0,attackCooldown:1+Math.random(),alive:true,index});
+}
+function spawnWave(){
+ const amount=Math.min(8+(wave-1)*2,18);
+ for(let i=0;i<amount;i++)addCaveman(i+wave*7);
+ waveDelay=0;
+ updateHud();
+}
+function updateHud(){
+ document.getElementById('count').textContent=defeated;
+ document.getElementById('wave').textContent=wave;
+ document.getElementById('health').textContent='♥ '.repeat(playerHealth).trim()||'—';
+ drawSign(defeated,wave,playerHealth,gameOver?'GAME OVER — RELOAD TO RETRY':''); signTexture.needsUpdate=true;
+}
+function makePuff(position){
+ const colours=[0xffe09b,0xffffff,0xf2b75e,0x9bcf79];
+ for(let i=0;i<10;i++){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(.055+Math.random()*.045,6,5),mat(colours[i%colours.length],.8));
+  mesh.position.copy(position); mesh.position.y+=.25+Math.random()*.35;
+  scene.add(mesh);
+  const velocity=new THREE.Vector3((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*2);
+  puffs.push({mesh,velocity,life:.55+Math.random()*.25});
+ }
+}
+function defeatCaveman(dude){
+ if(!dude.alive)return;
+ dude.alive=false; scene.remove(dude.root);
+ const at=dude.root.position.clone(); makePuff(at);
+ defeated++; updateHud(); playBoing();
+ if(cavemen.every(c=>!c.alive))waveDelay=2.0;
+}
+spawnWave();
+
+let score=0;
+function addScore(){ defeated++; updateHud(); }
+
+let audio=null;
+function playBoing(){
+ try{
+  if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==='suspended')audio.resume();
+  const osc=audio.createOscillator(),gain=audio.createGain();
+  osc.type='sine'; osc.frequency.setValueAtTime(390,audio.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(175,audio.currentTime+.13);
+  gain.gain.setValueAtTime(.12,audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.15);
+  osc.connect(gain); gain.connect(audio.destination); osc.start(); osc.stop(audio.currentTime+.16);
+ }catch(e){}
+}
+function bop(dude,from,force){
+ if(!dude.alive)return;
+ const dir=dude.root.position.clone().add(new THREE.Vector3(0,.28,0)).sub(from);
+ if(dir.lengthSq()<.0001)dir.set(0,1,0);
+ // The impact is deliberately arcade-like: a quick pop and a harmless star puff.
+ defeatCaveman(dude);
+}
+function tryBop(handPos,handVelocity){
+ if(gameOver)return;
+ const speed=handVelocity.length();
+ if(speed<.85)return;
+ for(const dude of cavemen){
+  if(!dude.alive||dude.cooldown>0)continue;
+  const target=dude.root.position.clone().add(new THREE.Vector3(0,.36,0));
+  if(target.distanceTo(handPos)<.62){ dude.cooldown=.7; bop(dude,handPos,Math.min(4.1,speed*.8)); }
+ }
+}
+
+// Rounded oversized fists follow the Quest controller grip poses.
+function createFist(){
+ const hand=new THREE.Group();
+ const fistSkin=mat(0x9a613d,.82),knuckle=mat(0xb77b50,.82),fur=mat(0x35251b,.98);
+ part(hand,new THREE.SphereGeometry(.225,12,10),fistSkin,[0,0,-.045],[1.05,.82,1.15]);
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.087;
+  part(hand,new THREE.SphereGeometry(.067,9,7),knuckle,[x,.055,-.205],[.88,.9,1]);
+  const curl=part(hand,new THREE.CapsuleGeometry(.038,.085,3,6),fistSkin,[x,-.018,-.155]);
+  curl.rotation.x=Math.PI/2;
+ }
+ const thumb=part(hand,new THREE.CapsuleGeometry(.055,.13,3,7),fistSkin,[-.205,-.015,-.02]);
+ thumb.rotation.z=-.8;
+ const wrist=part(hand,new THREE.CapsuleGeometry(.09,.18,3,7),fistSkin,[0,-.01,.16]);
+ wrist.rotation.x=Math.PI/2;
+ const cuff=part(hand,new THREE.CylinderGeometry(.14,.16,.18,8),fur,[0,-.01,.2]);
+ cuff.rotation.x=Math.PI/2;
+ for(let i=0;i<7;i++){
+  const a=i/7*Math.PI*2;
+  part(hand,new THREE.ConeGeometry(.035,.12,5),fur,[Math.cos(a)*.13,-.07,.2+Math.sin(a)*.13],[1,1,1],[Math.cos(a)*.8,0,Math.sin(a)*.8]);
+ }
+ hand.position.set(0,-.02,-.04);
+ return hand;
+}
+const controllers=[];
+for(let i=0;i<2;i++){
+ const grip=renderer.xr.getControllerGrip(i);
+ const input=renderer.xr.getController(i);
+ rig.add(grip); rig.add(input);
+ const fist=createFist(); fist.scale.setScalar(1.4); grip.add(fist);
+ const item={grip,input,source:null,previous:new THREE.Vector3(),hasPrevious:false};
+ input.addEventListener('connected',e=>{item.source=e.data;item.hasPrevious=false;});
+ input.addEventListener('disconnected',()=>{item.source=null;item.hasPrevious=false;});
+ controllers.push(item);
+}
+const vrButton=VRButton.createButton(renderer);
+vrButton.style.position='fixed'; vrButton.style.bottom='14px';
+vrButton.style.left='50%'; vrButton.style.transform='translateX(-50%)';
+document.body.appendChild(vrButton);
+
+let started=false;
+document.getElementById('restart').addEventListener('click',()=>{
+ for(const c of cavemen){if(c.alive)scene.remove(c.root);c.alive=false;}
+ for(const p of puffs)scene.remove(p.mesh);puffs.length=0;cavemen.length=0;
+ defeated=0;wave=1;playerHealth=5;gameOver=false;waveDelay=0;playerDamageCooldown=0;rig.position.set(0,0,0);
+ document.getElementById('end').style.display='none';spawnWave();
+});
+document.getElementById('start').addEventListener('click',()=>{
+ started=true; document.getElementById('intro').style.display='none';
+ if(audio&&audio.state==='suspended')audio.resume();
+});
+const keys={};
+addEventListener('keydown',e=>keys[e.code]=true);
+addEventListener('keyup',e=>keys[e.code]=false);
+let yaw=0,pitch=0,dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(renderer.xr.isPresenting)return;
+ dragging=true; lastX=e.clientX; lastY=e.clientY;
+ if(started&&e.button===0)desktopBop();
+});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{
+ if(!dragging||renderer.xr.isPresenting)return;
+ yaw-=(e.clientX-lastX)*.004; pitch-=(e.clientY-lastY)*.004;
+ pitch=THREE.MathUtils.clamp(pitch,-1.15,1.15);
+ camera.rotation.set(pitch,yaw,0,'YXZ'); lastX=e.clientX; lastY=e.clientY;
+});
+function desktopBop(){
+ const origin=new THREE.Vector3(); camera.getWorldPosition(origin);
+ const forward=new THREE.Vector3(); camera.getWorldDirection(forward);
+ let best=null,bestD=Infinity;
+ for(const dude of cavemen){
+  if(!dude.alive)continue;
+  const target=dude.root.position.clone().add(new THREE.Vector3(0,.3,0));
+  const delta=target.sub(origin),along=delta.dot(forward);
+  if(along<0||along>5)continue;
+  const sideways=delta.addScaledVector(forward,-along).length();
+  if(sideways<.75&&along<bestD){best=dude;bestD=along;}
+ }
+ if(best&&best.alive&&best.cooldown<=0)bop(best,best.root.position.clone().add(new THREE.Vector3(0,.35,1)),2.8);
+}
+
+const clock=new THREE.Clock(),handWorld=new THREE.Vector3(),temp=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.04);
+ if(started&&!renderer.xr.isPresenting&&!gameOver){
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  const move=new THREE.Vector3();
+  if(keys.KeyW||keys.ArrowUp)move.add(forward);
+  if(keys.KeyS||keys.ArrowDown)move.sub(forward);
+  if(keys.KeyD||keys.ArrowRight)move.add(right);
+  if(keys.KeyA||keys.ArrowLeft)move.sub(right);
+  if(move.lengthSq())rig.position.addScaledVector(move.normalize(),4*dt);
+ }
+ if(started&&renderer.xr.isPresenting&&!gameOver){
+  rig.updateMatrixWorld(true);
+  for(const item of controllers){
+   item.grip.getWorldPosition(handWorld);
+   if(item.hasPrevious){
+    const velocity=handWorld.clone().sub(item.previous).divideScalar(Math.max(dt,.001));
+    tryBop(handWorld,velocity);
+   }
+   item.previous.copy(handWorld); item.hasPrevious=true;
+  }
+ }
+ camera.getWorldPosition(playerWorld);
+ if(started&&!gameOver){
+  playerDamageCooldown=Math.max(0,playerDamageCooldown-dt);
+  for(const dude of cavemen){
+   if(!dude.alive)continue;
+   const root=dude.root;
+   dude.cooldown=Math.max(0,dude.cooldown-dt);
+   dude.attackCooldown-=dt;
+   if(dude.stun>0)dude.stun-=dt;
+   const dx=playerWorld.x-root.position.x,dz=playerWorld.z-root.position.z;
+   const distance=Math.hypot(dx,dz);
+   if(dude.stun<=0&&dude.velocity.lengthSq()<.04){
+    if(distance>1.0){
+     const inv=1/Math.max(distance,.001);
+     root.position.x+=dx*inv*dt*.62;
+     root.position.z+=dz*inv*dt*.62;
+     root.rotation.y=Math.atan2(dx,dz);
+    }else if(dude.attackCooldown<=0){
+     dude.attackCooldown=1.8;
+     if(playerDamageCooldown<=0){
+      playerDamageCooldown=1.0;
+      playerHealth=Math.max(0,playerHealth-1);
+      if(playerHealth===0)gameOver=true;
+      updateHud(); playBoing();
+      if(gameOver)document.getElementById('end').style.display='grid';
+     }
+    }
+   }
+   if(dude.velocity.lengthSq()>.0005){
+    root.position.addScaledVector(dude.velocity,dt);
+    dude.velocity.y-=8.5*dt;
+    const damping=Math.exp(-2.8*dt);
+    dude.velocity.x*=damping; dude.velocity.z*=damping;
+    root.rotation.z=THREE.MathUtils.damp(root.rotation.z,-dude.velocity.x*.12,5,dt);
+    root.rotation.x=THREE.MathUtils.damp(root.rotation.x,dude.velocity.z*.1,5,dt);
+    if(root.position.y<=0){
+     root.position.y=0;
+     if(dude.velocity.y<-.8)dude.velocity.y=-dude.velocity.y*.2;else dude.velocity.y=0;
+     dude.velocity.x*=.72; dude.velocity.z*=.72;
+     root.rotation.x=THREE.MathUtils.damp(root.rotation.x,0,5,dt);
+     root.rotation.z=THREE.MathUtils.damp(root.rotation.z,0,5,dt);
+    }
+   }else{
+    root.position.y=0;
+    root.rotation.x=THREE.MathUtils.damp(root.rotation.x,0,4,dt);
+    root.rotation.z=THREE.MathUtils.damp(root.rotation.z,0,4,dt);
+   }
+  }
+  if(waveDelay>0){
+   waveDelay-=dt;
+   if(waveDelay<=0){wave++;spawnWave();}
+  }
+ }
+ for(let i=puffs.length-1;i>=0;i--){
+  const p=puffs[i];p.life-=dt;p.velocity.y-=3.5*dt;p.mesh.position.addScaledVector(p.velocity,dt);
+  p.mesh.scale.multiplyScalar(Math.max(.01,1-dt*1.8));
+  if(p.life<=0){scene.remove(p.mesh);puffs.splice(i,1);}
+ }
+ renderer.render(scene,camera);
+});
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
